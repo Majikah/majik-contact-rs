@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::errors::MajikContactError;
-use crate::security::validate_contact_metadata;
 use crate::key_id::is_valid_contact_key_id;
+use crate::security::validate_contact_metadata;
 use crate::security_limits::SecurityLimits;
 use crate::types::{
     MajikContactCard, MajikContactCardV2, SerializedContactPublicKeyEntry, SerializedMajikContact,
