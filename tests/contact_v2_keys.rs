@@ -234,7 +234,6 @@ fn expected_signer_projection_uses_only_requested_keys_and_sorts_them() {
         .is_err());
 }
 
-
 fn legacy_contact_data() -> MajikContactData {
     MajikContactData {
         id: "legacy-contact".into(),
