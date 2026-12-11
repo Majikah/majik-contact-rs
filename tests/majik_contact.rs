@@ -209,7 +209,7 @@ mod contact {
         assert_eq!(c.display_name(), c.address());
         c.update_label("Alice").unwrap();
         assert_eq!(c.display_name(), "Alice");
-        c.update_label("");
+        c.update_label("").unwrap();
         assert_eq!(c.display_name(), c.address());
     }
 
