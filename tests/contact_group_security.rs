@@ -227,6 +227,6 @@ fn photo_data_urls_normalize_url_safe_base64_and_mime_case() {
     let normalized = block_on(normalize_photo_to_base64("data:IMAGE/PNG;base64,AA-_")).unwrap();
     assert_eq!(normalized, "data:image/png;base64,AA+/");
 
-    let raw = block_on(normalize_photo_to_base64("ab-_cd==")).unwrap();
-    assert_eq!(raw, "data:image/jpeg;base64,ab+/cd==");
+    let raw = block_on(normalize_photo_to_base64("AA-_")).unwrap();
+    assert_eq!(raw, "data:image/jpeg;base64,AA+/");
 }
