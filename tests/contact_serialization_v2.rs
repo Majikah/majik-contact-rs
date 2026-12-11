@@ -35,7 +35,10 @@ fn v1_contact_migration_emits_v2_with_sorted_keys_and_derived_aliases() {
     assert_eq!(v2.majikah_registered, Some(false));
     assert_eq!(v2.meta.as_ref().unwrap().extra.len(), 0);
     assert_eq!(
-        v2.keys.iter().map(|key| key.id.as_str()).collect::<Vec<_>>(),
+        v2.keys
+            .iter()
+            .map(|key| key.id.as_str())
+            .collect::<Vec<_>>(),
         vec![
             ContactKeyId::ED25519,
             ContactKeyId::X25519,
@@ -43,7 +46,8 @@ fn v1_contact_migration_emits_v2_with_sorted_keys_and_derived_aliases() {
         ]
     );
 
-    let normalized = normalize_serialized_majik_contact(serde_json::to_value(&v2).unwrap()).unwrap();
+    let normalized =
+        normalize_serialized_majik_contact(serde_json::to_value(&v2).unwrap()).unwrap();
     assert_eq!(normalized, v2);
 }
 
@@ -81,7 +85,11 @@ fn v2_normalization_preserves_future_namespaced_ids_and_sorts_them() {
 
     let normalized = normalize_serialized_majik_contact(value).unwrap();
     assert_eq!(
-        normalized.keys.iter().map(|key| key.id.as_str()).collect::<Vec<_>>(),
+        normalized
+            .keys
+            .iter()
+            .map(|key| key.id.as_str())
+            .collect::<Vec<_>>(),
         vec![
             ContactKeyId::ED25519,
             "future:algorithm-v9",
@@ -92,10 +100,8 @@ fn v2_normalization_preserves_future_namespaced_ids_and_sorts_them() {
 
 #[test]
 fn v2_normalization_rejects_duplicate_ids_alias_conflicts_and_unsupported_versions() {
-    let mut value = serde_json::to_value(
-        migrate_majik_contact_v1_to_v2(legacy_contact()).unwrap()
-    )
-    .unwrap();
+    let mut value =
+        serde_json::to_value(migrate_majik_contact_v1_to_v2(legacy_contact()).unwrap()).unwrap();
 
     value["keys"]
         .as_array_mut()
@@ -165,8 +171,7 @@ fn contact_from_json_accepts_v1_and_v2_and_to_json_always_emits_v2() {
     let from_v2 = MajikContact::from_json(serde_json::to_value(&serialized_v2).unwrap()).unwrap();
     assert_eq!(from_v2, from_v1);
 
-    let from_v1_value =
-        MajikContact::from_json(serde_json::to_value(v1).unwrap()).unwrap();
+    let from_v1_value = MajikContact::from_json(serde_json::to_value(v1).unwrap()).unwrap();
     assert_eq!(from_v1_value.id(), from_v1.id());
     assert_eq!(from_v1_value.fingerprint(), from_v1.fingerprint());
     assert_eq!(from_v1_value.get_public_keys(), from_v1.get_public_keys());
@@ -176,10 +181,8 @@ fn contact_from_json_accepts_v1_and_v2_and_to_json_always_emits_v2() {
 
 #[test]
 fn invalid_v2_alias_is_not_silently_repaired_by_contact_constructor() {
-    let mut v2 = serde_json::to_value(
-        migrate_majik_contact_v1_to_v2(legacy_contact()).unwrap()
-    )
-    .unwrap();
+    let mut v2 =
+        serde_json::to_value(migrate_majik_contact_v1_to_v2(legacy_contact()).unwrap()).unwrap();
     v2["mlKey"] = serde_json::json!("");
 
     let error = MajikContact::from_json(v2).unwrap_err();
