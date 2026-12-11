@@ -1,11 +1,9 @@
 //! Cross-version wire-format tests for V1 migration and canonical V2 serialization.
 
-use majik_contact::*;
-use majik_contact::utils::array_to_base64;
+mod helpers;
 
-fn b64(bytes: &[u8]) -> String {
-    array_to_base64(bytes)
-}
+use helpers::b64;
+use majik_contact::*;
 
 fn legacy_contact() -> SerializedMajikContact {
     SerializedMajikContact {
