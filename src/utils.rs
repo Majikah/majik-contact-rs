@@ -244,6 +244,10 @@ fn is_media_token(s: &str) -> bool {
 }
 
 /// Validates `data:<type>/<subtype>;base64,<payload>=*` (payload: one or more base64 chars).
+pub(crate) fn validate_photo_data_url(data_url: &str) -> Result<(), MajikContactGroupError> {
+    assert_valid_data_url(data_url)
+}
+
 fn assert_valid_data_url(data_url: &str) -> Result<(), MajikContactGroupError> {
     let valid = (|| {
         let rest = data_url.strip_prefix("data:")?;
