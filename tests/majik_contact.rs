@@ -412,7 +412,7 @@ mod contact {
         assert!(MajikContact::from_identity_json(&i).is_err());
 
         let mut i = identity();
-        i.public_key = format!("AQ ID{}", '\\n');
+        i.public_key = format!("AQ ID{}", char::from(10));
         assert!(MajikContact::from_identity_json(&i).is_err());
 
         let mut i = identity();
