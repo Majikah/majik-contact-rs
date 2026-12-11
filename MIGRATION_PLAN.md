@@ -48,36 +48,36 @@ The TypeScript repository is the behavioral and wire-format reference. Rust shou
 - [x] Add cross-language JSON fixtures and exact wire-shape/round-trip tests.
 
 ### Phase 3 — Contact and metadata security hardening
-- [ ] Add the TypeScript resource limits: contact ID 256, fingerprint 512, 64 keys/contact, 1 MiB/key, 4 MiB aggregate key bytes.
-- [ ] Bound metadata depth (8), nodes (4,096), properties (1,024), array length (256), string length (16 KiB), and aggregate string bytes (256 KiB).
-- [ ] Reject non-JSON metadata, non-finite numbers, excessive nesting/size, and forbidden property names (`__proto__`, `prototype`, `constructor`).
-- [ ] Deep-copy metadata at construction/update boundaries and revalidate mutable metadata before serialization.
-- [ ] Bound legacy encoded key strings before Base64 decoding.
-- [ ] Ensure failed validation never partially mutates contact state.
+- [x] Add the TypeScript resource limits: contact ID 256, fingerprint 512, 64 keys/contact, 1 MiB/key, 4 MiB aggregate key bytes.
+- [x] Bound metadata depth (8), nodes (4,096), properties (1,024), array length (256), string length (16 KiB), and aggregate string bytes (256 KiB).
+- [x] Reject non-JSON metadata, non-finite numbers, excessive nesting/size, and forbidden property names (`__proto__`, `prototype`, `constructor`).
+- [x] Deep-copy metadata at construction/update boundaries and revalidate mutable metadata before serialization.
+- [x] Bound legacy encoded key strings before Base64 decoding.
+- [x] Ensure failed validation never partially mutates contact state.
 
 ### Phase 4 — Contact-group parity and atomic operations
-- [ ] Preserve the existing group batch operations and static/instance merge/intersection APIs.
-- [ ] Add group ID 256, contact/member ID 256, group membership 10,000, and set-operation fan-in 64 limits.
-- [ ] Bound descriptions (4,096), colors (64), names, timestamps, and serialized metadata.
-- [ ] Revalidate mutable group metadata and photos at serialization boundaries.
-- [ ] Ensure batch add/remove and set operations validate and compute the complete result before mutating state.
-- [ ] Add adversarial tests for oversized membership, fan-in, invalid IDs, duplicate inputs, and atomicity.
+- [x] Preserve the existing group batch operations and static/instance merge/intersection APIs.
+- [x] Add group ID 256, contact/member ID 256, group membership 10,000, and set-operation fan-in 64 limits.
+- [x] Bound descriptions (4,096), colors (64), names, timestamps, and serialized metadata.
+- [x] Revalidate mutable group metadata and photos at serialization boundaries.
+- [x] Ensure batch additions and set operations validate and compute the complete result before mutating state.
+- [x] Add adversarial tests for oversized membership, fan-in, invalid IDs, duplicate inputs, and atomicity.
 
 ### Phase 5 — Photo processing and network boundary hardening
-- [ ] Remove implicit HTTP(S) photo fetching and remove the default `fetch` feature/dependency.
-- [ ] Require application-controlled fetching; accept only local bytes, Base64, or data URLs.
-- [ ] Enforce the 5 MiB photo limit and the TypeScript raster MIME allowlist (JPEG, PNG, WebP, GIF, AVIF, BMP).
-- [ ] Reject SVG and unsupported/active document formats.
-- [ ] Strictly validate and canonicalize Base64 data URLs; preserve exact byte-slice boundaries.
-- [ ] Add tests for URL rejection, MIME rejection, SVG, malformed/non-canonical Base64, empty/oversized bytes, and unchanged state after failure.
+- [x] Remove implicit HTTP(S) photo fetching and remove the default `fetch` feature/dependency.
+- [x] Require application-controlled fetching; accept only local bytes, Base64, or data URLs.
+- [x] Enforce the 5 MiB photo limit and the TypeScript raster MIME allowlist (JPEG, PNG, WebP, GIF, AVIF, BMP).
+- [x] Reject SVG and unsupported/active document formats.
+- [x] Strictly validate and canonicalize Base64 data URLs; preserve exact byte-slice boundaries.
+- [x] Add tests for URL rejection, MIME rejection, SVG, malformed/non-canonical Base64, empty/oversized bytes, and unchanged state after failure.
 
 ### Phase 6 — Adversarial regression suite, docs, and CI
-- [ ] Port the TypeScript security regression cases to Rust where applicable.
+- [x] Port the TypeScript security regression cases to Rust where applicable.
 - [ ] Add serialization fuzz/property-style tests for malformed and oversized payloads.
 - [ ] Add `SECURITY.md`, `CHANGELOG.md`, a TypeScript-to-Rust migration guide, and a developer-friendly README/API reference.
 - [ ] Align CI with supported stable Rust and run formatting, Clippy, tests, docs, and dependency/security audits.
-- [ ] Audit Cargo features and dependencies; no implicit network or unnecessary runtime dependency.
-- [ ] Document all cross-language behavior differences and compatibility boundaries.
+- [x] Audit Cargo features and dependencies; no implicit network or unnecessary runtime dependency.
+- [x] Document all cross-language behavior differences and compatibility boundaries.
 
 ### Phase 7 — Release readiness
 - [ ] Set crate/package metadata to 1.0.0 only after the parity implementation is complete.
