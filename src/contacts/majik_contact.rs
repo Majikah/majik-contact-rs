@@ -5,13 +5,12 @@ use std::collections::BTreeMap;
 use crate::errors::MajikContactError;
 use crate::key_id::{is_valid_contact_key_id, ContactKeyId};
 use crate::security_limits::SecurityLimits;
-use crate::types::{
-    ContactExpectedSignerV2, ContactPublicKeyEntry, MajikContactData,
-    MajikContactDataV2, MajikContactMeta, MajikKeyAddress, MajikMessageIdentityJSON,
-    MajikContactCardV2, SerializedContactPublicKeyEntry, SerializedMajikContactV2,
-    X25519RawKey,
-};
 use crate::serialization::normalize_serialized_majik_contact;
+use crate::types::{
+    ContactExpectedSignerV2, ContactPublicKeyEntry, MajikContactCardV2, MajikContactData,
+    MajikContactDataV2, MajikContactMeta, MajikKeyAddress, MajikMessageIdentityJSON,
+    SerializedContactPublicKeyEntry, SerializedMajikContactV2, X25519RawKey,
+};
 use crate::utils::{array_to_base64, base64_to_bytes, js_len, now_iso};
 
 type Result<T> = std::result::Result<T, MajikContactError>;
@@ -632,19 +631,23 @@ impl MajikContact {
             label: self.meta.label.clone().unwrap_or_default(),
             fingerprint: self.fingerprint.clone(),
             keys,
-            public_key: self.get_public_key_base64(ContactKeyId::X25519)
+            public_key: self
+                .get_public_key_base64(ContactKeyId::X25519)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-            ml_key: self.get_public_key_base64(ContactKeyId::ML_KEM_768)
+            ml_key: self
+                .get_public_key_base64(ContactKeyId::ML_KEM_768)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-            ed_public_key_base64: self.get_public_key_base64(ContactKeyId::ED25519)
+            ed_public_key_base64: self
+                .get_public_key_base64(ContactKeyId::ED25519)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-            ml_dsa_public_key_base64: self.get_public_key_base64(ContactKeyId::ML_DSA_87)
+            ml_dsa_public_key_base64: self
+                .get_public_key_base64(ContactKeyId::ML_DSA_87)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
@@ -666,15 +669,18 @@ impl MajikContact {
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-            ml_key: self.get_public_key_base64(ContactKeyId::ML_KEM_768)
+            ml_key: self
+                .get_public_key_base64(ContactKeyId::ML_KEM_768)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-            ed_public_key_base64: self.get_public_key_base64(ContactKeyId::ED25519)
+            ed_public_key_base64: self
+                .get_public_key_base64(ContactKeyId::ED25519)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-            ml_dsa_public_key_base64: self.get_public_key_base64(ContactKeyId::ML_DSA_87)
+            ml_dsa_public_key_base64: self
+                .get_public_key_base64(ContactKeyId::ML_DSA_87)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
@@ -716,10 +722,12 @@ impl MajikContact {
             meta: normalized.meta,
             majikah_registered: normalized.majikah_registered,
         })
-        .map_err(|e| if has_explicit_version {
-            e
-        } else {
-            MajikContactError::with_cause(FAIL, e)
+        .map_err(|e| {
+            if has_explicit_version {
+                e
+            } else {
+                MajikContactError::with_cause(FAIL, e)
+            }
         })
     }
 
