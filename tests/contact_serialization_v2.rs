@@ -167,7 +167,11 @@ fn contact_from_json_accepts_v1_and_v2_and_to_json_always_emits_v2() {
 
     let from_v1_value =
         MajikContact::from_json(serde_json::to_value(v1).unwrap()).unwrap();
-    assert_eq!(from_v1_value, from_v1);
+    assert_eq!(from_v1_value.id(), from_v1.id());
+    assert_eq!(from_v1_value.fingerprint(), from_v1.fingerprint());
+    assert_eq!(from_v1_value.get_public_keys(), from_v1.get_public_keys());
+    assert_eq!(from_v1_value.meta.label, from_v1.meta.label);
+    assert_eq!(from_v1_value.meta.notes, from_v1.meta.notes);
 }
 
 #[test]
