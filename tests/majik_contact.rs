@@ -673,8 +673,8 @@ mod group {
     #[test]
     fn raw_base64_accepts_url_safe_alphabet() {
         assert_eq!(
-            block_on(normalize_photo_to_base64("ab-_cd==")).unwrap(),
-            "data:image/jpeg;base64,ab+/cd=="
+            block_on(normalize_photo_to_base64("AA-_")).unwrap(),
+            "data:image/jpeg;base64,AA+/"
         );
     }
 
