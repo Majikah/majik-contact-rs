@@ -9,8 +9,8 @@ use time::OffsetDateTime;
 
 use crate::constants::SystemGroupId;
 use crate::errors::MajikContactGroupError;
-use crate::types::PhotoInput;
 use crate::security_limits::SecurityLimits;
+use crate::types::PhotoInput;
 
 /* ---------------------------------
  * Time
@@ -114,8 +114,7 @@ pub(crate) fn concat_bytes(a: &[u8], b: &[u8]) -> Vec<u8> {
  * Photo normalization
  * --------------------------------- */
 
-const MAX_PHOTO_BASE64_LENGTH: usize =
-    4 * SecurityLimits::MAX_GROUP_PHOTO_BYTES.div_ceil(3);
+const MAX_PHOTO_BASE64_LENGTH: usize = 4 * SecurityLimits::MAX_GROUP_PHOTO_BYTES.div_ceil(3);
 
 fn group_err(msg: impl Into<String>) -> MajikContactGroupError {
     MajikContactGroupError::new(msg)
@@ -140,9 +139,9 @@ fn safe_image_mime_type(value: &str) -> Result<&'static str, MajikContactGroupEr
 fn decode_photo_base64(value: &str) -> Result<Vec<u8>, MajikContactGroupError> {
     if value.is_empty()
         || value.len() > MAX_PHOTO_BASE64_LENGTH
-        || !value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'-' | b'_' | b'='))
+        || !value.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'-' | b'_' | b'=')
+        })
     {
         return Err(group_err(
             "Photo Base64 is malformed or exceeds the photo-size limit",
@@ -163,9 +162,7 @@ fn decode_photo_base64(value: &str) -> Result<Vec<u8>, MajikContactGroupError> {
     );
     let bytes = general_purpose::STANDARD
         .decode(padded.as_bytes())
-        .map_err(|error| {
-            MajikContactGroupError::with_cause("Photo Base64 is invalid", error)
-        })?;
+        .map_err(|error| MajikContactGroupError::with_cause("Photo Base64 is invalid", error))?;
 
     if bytes.is_empty()
         || bytes.len() > SecurityLimits::MAX_GROUP_PHOTO_BYTES
@@ -180,9 +177,7 @@ fn decode_photo_base64(value: &str) -> Result<Vec<u8>, MajikContactGroupError> {
 
 /// Validates a serialized raster-image data URL and enforces the 5 MiB byte cap.
 /// SVG is deliberately excluded because it is an active document format.
-pub(crate) fn validate_photo_data_url(
-    data_url: &str,
-) -> Result<(), MajikContactGroupError> {
+pub(crate) fn validate_photo_data_url(data_url: &str) -> Result<(), MajikContactGroupError> {
     if data_url.len() > MAX_PHOTO_BASE64_LENGTH + 64 {
         return Err(group_err("Photo data URL is invalid or too large"));
     }
@@ -206,12 +201,11 @@ pub(crate) fn validate_photo_data_url(
     Ok(())
 }
 
-fn data_url_from_bytes(
-    bytes: &[u8],
-    mime: &str,
-) -> Result<String, MajikContactGroupError> {
+fn data_url_from_bytes(bytes: &[u8], mime: &str) -> Result<String, MajikContactGroupError> {
     if bytes.is_empty() || bytes.len() > SecurityLimits::MAX_GROUP_PHOTO_BYTES {
-        return Err(group_err("Photo bytes are empty or exceed the 5 MiB size limit"));
+        return Err(group_err(
+            "Photo bytes are empty or exceed the 5 MiB size limit",
+        ));
     }
     let mime = safe_image_mime_type(mime)?;
     Ok(format!("data:{mime};base64,{}", array_to_base64(bytes)))
