@@ -4,6 +4,10 @@ This guide covers upgrading Rust integrations from the legacy fixed-field Contac
 
 The migration is backward-readable: existing unversioned V1 contacts and cards remain accepted. New serialization emits V2. The same version-neutral `MajikContact` runtime type represents both versions.
 
+## Requirements
+
+Majik Contact 1.0.0 uses Rust 2021 and requires Rust 1.88 or newer (the declared MSRV). This minimum aligns with the maintained `time` dependency line, which includes the fix for [RUSTSEC-2026-0009](https://rustsec.org/advisories/RUSTSEC-2026-0009.html).
+
 ## 1. What changes in V2
 
 V1 represents a fixed set of fields: X25519, ML-KEM-768, Ed25519, and ML-DSA-87. V2 makes an ordered, algorithm-indexed `keys` collection canonical:

@@ -70,6 +70,8 @@ The library never fetches remote photo URLs. Callers that need remote images mus
 
 The crate has no HTTP client dependency and does not perform network requests. Runtime dependencies are used for Base64, ordered collections, serialization, error types, and timestamp generation. Dependency advisories are checked in CI with `cargo audit`.
 
+The `time` dependency requirement is `0.3.47` or newer, which includes the fix for [RUSTSEC-2026-0009](https://rustsec.org/advisories/RUSTSEC-2026-0009.html). The crate declares Rust 1.88 as its MSRV to match the maintained dependency line.
+
 ## Supported releases
 
 Security fixes are applied to the latest supported release line. Upgrade to the latest compatible crate version when a security update is available.

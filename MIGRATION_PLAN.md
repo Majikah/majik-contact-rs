@@ -16,6 +16,7 @@ This plan records the migration of the Rust port to the stable Contact 1.0.0 dat
 - Dependencies: no runtime Majik Key or Majik Signature dependency; no HTTP client or implicit remote photo fetching.
 - Trust: a Contact or expected-signer projection does not authenticate identity, key binding, or signer trust.
 - Public-key buffers contain public data; the crate does not promise secret-key zeroization.
+- MSRV: Rust 1.88; the `time` dependency must remain at 0.3.47 or newer to include the RustSec stack-exhaustion fix.
 
 ## Phase 0 — Audit and architecture
 
@@ -89,13 +90,13 @@ This plan records the migration of the Rust port to the stable Contact 1.0.0 dat
 ## Phase 7 — Release readiness
 
 - [x] Set crate version and release metadata to 1.0.0 to match the TypeScript package.
-- [x] Correct repository/homepage links to the Rust repository and align docs.rs/README/changelog metadata.
+- [x] Set the repository and docs.rs links to the Rust repository, omit redundant homepage metadata, and align README/changelog metadata.
 - [x] Confirm `Cargo.toml` release metadata and packaged file allowlist.
 - [x] Keep `Cargo.lock` untracked, as this is a library crate; CI resolves a lock for advisory checks and validates locked build/package commands.
 - [x] Verify frozen V1 contact/card fixtures still normalize to V2.
 - [x] Verify canonical V2 golden fixtures, aliases, metadata, and key bytes round-trip.
 - [x] Verify Rust output against golden fixtures copied from the TypeScript 1.0.0 serialization contract.
-- [ ] Confirm the release-preparation PR passes every stable, MSRV, package dry-run, and dependency-audit CI job.
+- [x] Confirm the release-preparation PR passes every stable, Rust 1.88 MSRV, package dry-run, and dependency-audit CI job.
 - [ ] Complete final maintainer/security review of the release candidate.
 - [ ] Publish to crates.io only after explicit release approval and merge.
 - [ ] Create/push the `v1.0.0` tag only after the release PR is merged and verified.
