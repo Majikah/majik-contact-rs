@@ -5,11 +5,14 @@ use indexmap::IndexSet;
 
 use crate::constants::SystemGroupId;
 use crate::errors::MajikContactGroupError;
+use crate::security_limits::SecurityLimits;
 use crate::types::{
     MajikContactGroupData, MajikContactGroupMeta, MajikContactGroupSetOptions,
     PartialMajikContactGroupMeta, PhotoInput, SerializedMajikContactGroup,
 };
-use crate::utils::{js_len, js_trim, normalize_photo_to_base64, now_iso};
+use crate::utils::{
+    js_len, js_trim, normalize_photo_to_base64, now_iso, validate_photo_data_url,
+};
 
 type Result<T> = std::result::Result<T, MajikContactGroupError>;
 
@@ -76,12 +79,14 @@ impl MajikContactGroup {
         let raw_ids = data.member_ids.unwrap_or_default();
         Self::assert_member_ids(&raw_ids)?;
 
-        Ok(Self {
+        let group = Self {
             id: data.id,
             is_system,
             meta,
             member_ids: raw_ids.into_iter().collect(),
-        })
+        };
+        group.validate_meta()?;
+        Ok(group)
     }
 
     /* ================================
@@ -158,21 +163,33 @@ impl MajikContactGroup {
     }
 
     /// Updates the description (trimmed).
-    pub fn update_description(&mut self, description: &str) -> &mut Self {
+    pub fn update_description(&mut self, description: &str) -> Result<&mut Self> {
+        if js_len(description) > SecurityLimits::MAX_GROUP_DESCRIPTION_LENGTH {
+            return Err(err(format!(
+                "Description must not exceed {} characters",
+                SecurityLimits::MAX_GROUP_DESCRIPTION_LENGTH
+            )));
+        }
         self.meta.description = js_trim(description).to_owned();
         self.update_timestamp();
-        self
+        Ok(self)
     }
 
     /// Sets the color (trimmed); `None` clears it.
-    pub fn set_color(&mut self, color: Option<&str>) -> &mut Self {
-        self.meta.color = color.map(|c| js_trim(c).to_owned());
+    pub fn set_color(&mut self, color: Option<&str>) -> Result<&mut Self> {
+        if color.is_some_and(|value| js_len(value) > SecurityLimits::MAX_GROUP_COLOR_LENGTH) {
+            return Err(err(format!(
+                "Color must not exceed {} characters",
+                SecurityLimits::MAX_GROUP_COLOR_LENGTH
+            )));
+        }
+        self.meta.color = color.map(|value| js_trim(value).to_owned());
         self.update_timestamp();
-        self
+        Ok(self)
     }
 
     /// Clears the color.
-    pub fn clear_color(&mut self) -> &mut Self {
+    pub fn clear_color(&mut self) -> Result<&mut Self> {
         self.set_color(None)
     }
 
@@ -213,6 +230,12 @@ impl MajikContactGroup {
                 self.meta.name
             )));
         }
+        if self.member_ids.len() >= SecurityLimits::MAX_GROUP_MEMBERS {
+            return Err(err(format!(
+                "Group cannot contain more than {} members",
+                SecurityLimits::MAX_GROUP_MEMBERS
+            )));
+        }
         self.member_ids.insert(contact_id.to_owned());
         self.update_timestamp();
         Ok(self)
@@ -221,6 +244,14 @@ impl MajikContactGroup {
     /// Adds a contact only when absent (idempotent; timestamp unchanged when already present).
     pub fn add_member_if_absent(&mut self, contact_id: &str) -> Result<&mut Self> {
         Self::assert_contact_id(contact_id)?;
+        if !self.member_ids.contains(contact_id)
+            && self.member_ids.len() >= SecurityLimits::MAX_GROUP_MEMBERS
+        {
+            return Err(err(format!(
+                "Group cannot contain more than {} members",
+                SecurityLimits::MAX_GROUP_MEMBERS
+            )));
+        }
         if self.member_ids.insert(contact_id.to_owned()) {
             self.update_timestamp();
         }
@@ -231,6 +262,12 @@ impl MajikContactGroup {
     pub fn add_members<S: AsRef<str>>(&mut self, contact_ids: &[S]) -> Result<&mut Self> {
         let ids: Vec<String> = contact_ids.iter().map(|s| s.as_ref().to_owned()).collect();
         Self::assert_member_ids(&ids)?;
+        if self.member_ids.len().saturating_add(ids.len()) > SecurityLimits::MAX_GROUP_MEMBERS {
+            return Err(err(format!(
+                "Group cannot contain more than {} members",
+                SecurityLimits::MAX_GROUP_MEMBERS
+            )));
+        }
         let duplicates: Vec<&str> = ids
             .iter()
             .filter(|id| self.member_ids.contains(*id))
@@ -328,10 +365,18 @@ impl MajikContactGroup {
         options: Option<&MajikContactGroupSetOptions>,
     ) -> Result<Self> {
         Self::assert_group_slice(groups, "merge")?;
-        let union: IndexSet<String> = groups
-            .iter()
-            .flat_map(|g| g.member_ids.iter().cloned())
-            .collect();
+        let mut union = IndexSet::new();
+        for group in groups {
+            for id in &group.member_ids {
+                union.insert(id.clone());
+                if union.len() > SecurityLimits::MAX_GROUP_MEMBERS {
+                    return Err(err(format!(
+                        "Merged group cannot contain more than {} members",
+                        SecurityLimits::MAX_GROUP_MEMBERS
+                    )));
+                }
+            }
+        }
         Self::build_set_result(groups[0], options, union)
     }
 
@@ -385,24 +430,32 @@ impl MajikContactGroup {
 
     /// In-place union: adds every member of `others` to this group.
     pub fn merge_with(&mut self, others: &[&MajikContactGroup]) -> Result<&mut Self> {
-        if others.is_empty() {
-            return Err(err("mergeWith requires at least one other group"));
-        }
+        Self::assert_set_operation_others(others, "mergeWith")?;
+        let mut merged = self.member_ids.clone();
         for other in others {
-            self.member_ids.extend(other.member_ids.iter().cloned());
+            for id in &other.member_ids {
+                merged.insert(id.clone());
+                if merged.len() > SecurityLimits::MAX_GROUP_MEMBERS {
+                    return Err(err(format!(
+                        "Group cannot contain more than {} members",
+                        SecurityLimits::MAX_GROUP_MEMBERS
+                    )));
+                }
+            }
         }
+        self.member_ids = merged;
         self.update_timestamp();
         Ok(self)
     }
 
     /// In-place intersection: keeps only members present in every group of `others`.
     pub fn intersect_with(&mut self, others: &[&MajikContactGroup]) -> Result<&mut Self> {
-        if others.is_empty() {
-            return Err(err("intersectWith requires at least one other group"));
-        }
+        Self::assert_set_operation_others(others, "intersectWith")?;
+        let mut intersection = self.member_ids.clone();
         for other in others {
-            self.member_ids.retain(|id| other.member_ids.contains(id));
+            intersection.retain(|id| other.member_ids.contains(id));
         }
+        self.member_ids = intersection;
         self.update_timestamp();
         Ok(self)
     }
@@ -412,13 +465,14 @@ impl MajikContactGroup {
      * ================================ */
 
     /// Serializes the group (membership as an ordered array).
-    pub fn to_json(&self) -> SerializedMajikContactGroup {
-        SerializedMajikContactGroup {
+    pub fn to_json(&self) -> Result<SerializedMajikContactGroup> {
+        self.validate_meta()?;
+        Ok(SerializedMajikContactGroup {
             id: self.id.clone(),
             meta: self.meta.clone(),
             member_ids: self.list_member_ids(),
             is_system: self.is_system,
-        }
+        })
     }
 
     /// Reconstructs a group through the normal constructor, so deserialized groups obey the
@@ -447,8 +501,10 @@ impl MajikContactGroup {
     }
 
     /// Serializes the group to a JSON string.
-    pub fn to_json_string(&self) -> String {
-        serde_json::to_string(&self.to_json()).expect("group serialization is infallible")
+    pub fn to_json_string(&self) -> Result<String> {
+        let serialized = self.to_json()?;
+        serde_json::to_string(&serialized)
+            .map_err(|error| MajikContactGroupError::with_cause("Failed to serialize group", error))
     }
 
     /* ================================
@@ -463,6 +519,15 @@ impl MajikContactGroup {
         if js_trim(id).is_empty() {
             return Err(err("Group ID must be a non-empty string"));
         }
+        if js_len(id) > SecurityLimits::MAX_GROUP_ID_LENGTH {
+            return Err(err(format!(
+                "Group ID must not exceed {} characters",
+                SecurityLimits::MAX_GROUP_ID_LENGTH
+            )));
+        }
+        if id.chars().any(char::is_control) {
+            return Err(err("Group ID must not contain control characters"));
+        }
         Ok(())
     }
 
@@ -476,6 +541,9 @@ impl MajikContactGroup {
     fn assert_name(name: &str) -> Result<()> {
         if js_trim(name).is_empty() {
             return Err(err("Group name must be a non-empty string"));
+        }
+        if js_len(name) > 1_024 {
+            return Err(err("Group name input is too large"));
         }
         if js_len(js_trim(name)) > 64 {
             return Err(err("Group name must not exceed 64 characters"));
@@ -493,14 +561,29 @@ impl MajikContactGroup {
         if js_trim(id).is_empty() {
             return Err(err("Contact ID must be a non-empty string"));
         }
+        if js_len(id) > SecurityLimits::MAX_CONTACT_ID_LENGTH {
+            return Err(err(format!(
+                "Contact ID must not exceed {} characters",
+                SecurityLimits::MAX_CONTACT_ID_LENGTH
+            )));
+        }
+        if id.chars().any(char::is_control) {
+            return Err(err("Contact ID must not contain control characters"));
+        }
         Ok(())
     }
 
     fn assert_member_ids(ids: &[String]) -> Result<()> {
+        if ids.len() > SecurityLimits::MAX_GROUP_MEMBERS {
+            return Err(err(format!(
+                "A group cannot contain more than {} members",
+                SecurityLimits::MAX_GROUP_MEMBERS
+            )));
+        }
         for (index, id) in ids.iter().enumerate() {
-            if js_trim(id).is_empty() {
+            if let Err(error) = Self::assert_contact_id(id) {
                 return Err(err(format!(
-                    "Invalid member ID at index {index}: must be a non-empty string"
+                    "Invalid member ID at index {index}: {error}"
                 )));
             }
         }
@@ -512,6 +595,12 @@ impl MajikContactGroup {
     }
 
     fn assert_group_slice(groups: &[&MajikContactGroup], op: &str) -> Result<()> {
+        if groups.len() > SecurityLimits::MAX_GROUPS_PER_SET_OPERATION {
+            return Err(err(format!(
+                "{op}: accepts at most {} groups",
+                SecurityLimits::MAX_GROUPS_PER_SET_OPERATION
+            )));
+        }
         if groups.len() < 2 {
             return Err(err(format!(
                 "{op}: requires at least two groups, but received {}",
@@ -525,12 +614,71 @@ impl MajikContactGroup {
         if js_trim(id).is_empty() {
             return Err(err(format!("{field} must be a non-empty string")));
         }
+        if js_len(id) > SecurityLimits::MAX_GROUP_ID_LENGTH {
+            return Err(err(format!(
+                "{field} must not exceed {} characters",
+                SecurityLimits::MAX_GROUP_ID_LENGTH
+            )));
+        }
+        if id.chars().any(char::is_control) {
+            return Err(err(format!("{field} must not contain control characters")));
+        }
+        Ok(())
+    }
+
+    fn assert_set_operation_others(
+        others: &[&MajikContactGroup],
+        operation: &str,
+    ) -> Result<()> {
+        if others.is_empty() {
+            return Err(err(format!("{operation} requires at least one other group")));
+        }
+        if others.len() > SecurityLimits::MAX_GROUPS_PER_SET_OPERATION {
+            return Err(err(format!(
+                "{operation} accepts at most {} groups",
+                SecurityLimits::MAX_GROUPS_PER_SET_OPERATION
+            )));
+        }
+        Ok(())
+    }
+
+    fn validate_meta(&self) -> Result<()> {
+        if self.is_system {
+            if let Some(system_id) = SystemGroupId::from_id(&self.id) {
+                if self.meta.name != system_id.name() {
+                    return Err(err("System group name integrity check failed"));
+                }
+            } else if js_len(&self.meta.name) > 64 {
+                return Err(err("System group name must be a bounded string"));
+            }
+        } else {
+            Self::assert_name(&self.meta.name)?;
+        }
+
+        if js_len(&self.meta.description) > SecurityLimits::MAX_GROUP_DESCRIPTION_LENGTH {
+            return Err(err("Group description exceeds the permitted length"));
+        }
+        if js_len(&self.meta.created_at) > 128 || js_len(&self.meta.updated_at) > 128 {
+            return Err(err("Group timestamps must be bounded strings"));
+        }
+        if self.meta.color.as_deref().is_some_and(|value| {
+            js_len(value) > SecurityLimits::MAX_GROUP_COLOR_LENGTH
+        }) {
+            return Err(err("Group color exceeds the permitted length"));
+        }
+        if let Some(photo) = self.meta.photo_base64.as_deref() {
+            validate_photo_data_url(photo)?;
+        }
+        Self::assert_member_ids(&self.list_member_ids())?;
         Ok(())
     }
 
     fn assert_static_name(name: &str, field: &str) -> Result<()> {
         if js_trim(name).is_empty() {
             return Err(err(format!("{field} must be a non-empty string")));
+        }
+        if js_len(name) > 1_024 {
+            return Err(err(format!("{field} input is too large")));
         }
         if js_len(js_trim(name)) > 64 {
             return Err(err(format!("{field} must not exceed 64 characters")));
