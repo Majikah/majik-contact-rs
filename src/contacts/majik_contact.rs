@@ -302,7 +302,9 @@ impl MajikContact {
 
     /// Returns canonical Base64 for a key, or None when the key is absent.
     pub fn get_public_key_base64(&self, id: &str) -> Result<Option<String>> {
-        Ok(self.get_public_key(id)?.map(|bytes| array_to_base64(&bytes)))
+        Ok(self
+            .get_public_key(id)?
+            .map(|bytes| array_to_base64(&bytes)))
     }
 
     /// Returns all public keys in deterministic identifier order.
@@ -341,7 +343,9 @@ impl MajikContact {
         Self::assert_key_id(id)?;
         let bytes = public_key.as_ref();
         if bytes.is_empty() {
-            return Err(MajikContactError::new("Public key must contain non-empty bytes"));
+            return Err(MajikContactError::new(
+                "Public key must contain non-empty bytes",
+            ));
         }
         if bytes.len() > SecurityLimits::MAX_PUBLIC_KEY_BYTES {
             return Err(MajikContactError::new(format!(
@@ -390,7 +394,9 @@ impl MajikContact {
         let bytes = base64_to_bytes(encoded)
             .map_err(|e| MajikContactError::with_cause("Public key Base64 is invalid", e))?;
         if bytes.is_empty() || array_to_base64(&bytes) != encoded {
-            return Err(MajikContactError::new("Public key must be canonical Base64"));
+            return Err(MajikContactError::new(
+                "Public key must be canonical Base64",
+            ));
         }
         self.set_public_key(id, bytes)
     }
@@ -413,9 +419,7 @@ impl MajikContact {
         &self,
         algorithms: &[S],
     ) -> Result<ContactExpectedSignerV2> {
-        if algorithms.is_empty()
-            || algorithms.len() > SecurityLimits::MAX_PUBLIC_KEYS_PER_CONTACT
-        {
+        if algorithms.is_empty() || algorithms.len() > SecurityLimits::MAX_PUBLIC_KEYS_PER_CONTACT {
             return Err(MajikContactError::new(
                 "At least one expected-signer algorithm identifier is required",
             ));
@@ -489,9 +493,7 @@ impl MajikContact {
     }
 
     fn assert_ml_key(key: &str) -> Result<()> {
-        if key.is_empty()
-            || key.len() > 4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3)
-        {
+        if key.is_empty() || key.len() > 4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3) {
             return Err(MajikContactError::new(
                 "ML Key must be a non-empty string within the Base64 size limit",
             ));
