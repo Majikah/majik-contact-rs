@@ -115,33 +115,34 @@ impl MajikContact {
         }
         let meta = clone_contact_metadata(&meta)?;
 
-        // Populate the indexed map for canonical legacy key encodings. The legacy accessors
-        // keep their original string semantics during the compatibility window.
+        // The legacy fixed fields are serialized Base64 boundaries. Decode them strictly
+        // before constructing the canonical raw-byte map; never silently drop malformed keys.
+        let ml_key_bytes =
+            Self::decode_legacy_public_key(ContactKeyId::ML_KEM_768, &data.ml_key)?
+                .expect("the required legacy ML-KEM key was validated above");
+        let ed_key_bytes = data
+            .ed_public_key_base64
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .map(|value| Self::decode_legacy_public_key(ContactKeyId::ED25519, value))
+            .transpose()?
+            .flatten();
+        let ml_dsa_key_bytes = data
+            .ml_dsa_public_key_base64
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .map(|value| Self::decode_legacy_public_key(ContactKeyId::ML_DSA_87, value))
+            .transpose()?
+            .flatten();
+
         let mut public_keys = BTreeMap::new();
-        if !data.public_key.raw.is_empty()
-            && data.public_key.raw.len() <= SecurityLimits::MAX_PUBLIC_KEY_BYTES
-        {
-            public_keys.insert(ContactKeyId::X25519.to_owned(), data.public_key.raw.clone());
+        public_keys.insert(ContactKeyId::X25519.to_owned(), data.public_key.raw.clone());
+        public_keys.insert(ContactKeyId::ML_KEM_768.to_owned(), ml_key_bytes);
+        if let Some(bytes) = ed_key_bytes {
+            public_keys.insert(ContactKeyId::ED25519.to_owned(), bytes);
         }
-        for (id, encoded) in [
-            (ContactKeyId::ML_KEM_768, data.ml_key.as_str()),
-            (
-                ContactKeyId::ED25519,
-                data.ed_public_key_base64.as_deref().unwrap_or_default(),
-            ),
-            (
-                ContactKeyId::ML_DSA_87,
-                data.ml_dsa_public_key_base64.as_deref().unwrap_or_default(),
-            ),
-        ] {
-            if let Ok(bytes) = base64_to_bytes(encoded) {
-                if !bytes.is_empty()
-                    && bytes.len() <= SecurityLimits::MAX_PUBLIC_KEY_BYTES
-                    && array_to_base64(&bytes) == encoded
-                {
-                    public_keys.insert(id.to_owned(), bytes);
-                }
-            }
+        if let Some(bytes) = ml_dsa_key_bytes {
+            public_keys.insert(ContactKeyId::ML_DSA_87.to_owned(), bytes);
         }
 
         Ok(Self {
@@ -505,9 +506,39 @@ impl MajikContact {
         Ok(())
     }
 
+    /// Strictly decodes one legacy Base64 key into the canonical raw-byte map.
+    fn decode_legacy_public_key(id: &str, encoded: &str) -> Result<Option<Vec<u8>>> {
+        if encoded.is_empty() {
+            return Ok(None);
+        }
+        if encoded.len() > 4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3) {
+            return Err(MajikContactError::new(format!(
+                "Public key for {id} exceeds the encoded size limit"
+            )));
+        }
+
+        let bytes = base64_to_bytes(encoded).map_err(|error| {
+            MajikContactError::with_cause(format!("Public key for {id} is invalid Base64"), error)
+        })?;
+        if bytes.is_empty()
+            || bytes.len() > SecurityLimits::MAX_PUBLIC_KEY_BYTES
+            || array_to_base64(&bytes) != encoded
+        {
+            return Err(MajikContactError::new(format!(
+                "Public key for {id} must be non-empty canonical Base64 within the size limit"
+            )));
+        }
+        Ok(Some(bytes))
+    }
+
     // The TS check also accepted WebCrypto `CryptoKey` objects; in Rust the only
     // representation is raw bytes, so this is always valid (kept for structural parity).
     fn assert_public_key(key: &X25519RawKey) -> Result<()> {
+        if key.raw.is_empty() {
+            return Err(MajikContactError::new(
+                "Invalid public key: expected non-empty raw X25519 bytes",
+            ));
+        }
         if key.raw.len() > SecurityLimits::MAX_PUBLIC_KEY_BYTES {
             return Err(MajikContactError::new(format!(
                 "X25519 public key exceeds the {}-byte limit",
