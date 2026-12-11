@@ -646,10 +646,7 @@ mod group {
         ] {
             group_err(block_on(g.set_photo(bad)).map(|_| ()), "");
         }
-        group_err(
-            block_on(g.set_photo("abc===")).map(|_| ()),
-            "Base64",
-        );
+        group_err(block_on(g.set_photo("abc===")).map(|_| ()), "Base64");
         group_err(
             block_on(g.set_photo(PhotoInput::Blob {
                 data: vec![],
