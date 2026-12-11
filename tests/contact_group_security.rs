@@ -1,5 +1,8 @@
 //! Adversarial tests for bounded and atomic ContactGroup operations.
 
+mod helpers;
+
+use helpers::block_on;
 use majik_contact::*;
 
 fn group(id: &str, name: &str, members: Vec<String>) -> MajikContactGroup {
