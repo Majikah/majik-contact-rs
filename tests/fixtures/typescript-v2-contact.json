@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "id": "contact-001",
+  "fingerprint": "fingerprint-001",
+  "keys": [
+    { "id": "classic:ed25519", "publicKey": "ZWQ=" },
+    { "id": "classic:x25519", "publicKey": "AQID" },
+    { "id": "pq:ml-dsa-87", "publicKey": "bWxkc2E=" },
+    { "id": "pq:ml-kem-768", "publicKey": "a2Vt" }
+  ],
+  "meta": {
+    "label": "Alice",
+    "notes": "Legacy record",
+    "blocked": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-02T00:00:00.000Z"
+  },
+  "majikah_registered": false,
+  "publicKeyBase64": "AQID",
+  "mlKey": "a2Vt",
+  "edPublicKeyBase64": "ZWQ=",
+  "mlDsaPublicKeyBase64": "bWxkc2E="
+}

@@ -1,0 +1,9 @@
+{
+  "id": "contact-card-001",
+  "publicKey": "AQID",
+  "fingerprint": "fingerprint-card-001",
+  "label": "Alice",
+  "mlKey": "a2Vt",
+  "edPublicKeyBase64": "ZWQ=",
+  "mlDsaPublicKeyBase64": "bWxkc2E="
+}
