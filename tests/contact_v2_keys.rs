@@ -41,7 +41,10 @@ fn key_identifier_namespace_matches_typescript_and_accepts_future_ids() {
     assert!(!is_valid_contact_key_id("classic:"));
     assert!(!is_valid_contact_key_id("classic:x25519:extra"));
     assert!(!is_valid_contact_key_id("classic:x25519/extra"));
-    assert!(!is_valid_contact_key_id(&format!("custom:{}", "x".repeat(120))));
+    assert!(!is_valid_contact_key_id(&format!(
+        "custom:{}",
+        "x".repeat(120)
+    )));
     assert!(!is_valid_contact_key_id("custom:contains space"));
 }
 
@@ -122,7 +125,9 @@ fn malformed_identifiers_and_noncanonical_base64_are_rejected() {
     assert!(contact.get_public_key("not-a-namespaced-id").is_err());
     assert!(contact.set_public_key("bad id:key", [1u8]).is_err());
     assert!(contact.set_public_key(ContactKeyId::ED25519, []).is_err());
-    assert!(contact.set_public_key_base64(ContactKeyId::ED25519, "AQI").is_err());
+    assert!(contact
+        .set_public_key_base64(ContactKeyId::ED25519, "AQI")
+        .is_err());
     assert!(contact
         .set_public_key_base64(ContactKeyId::ED25519, "AQ ID")
         .is_err());
@@ -208,7 +213,11 @@ fn expected_signer_projection_uses_only_requested_keys_and_sorts_them() {
         .unwrap();
     assert_eq!(projected.signer_id, "fingerprint-001");
     assert_eq!(
-        projected.keys.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(),
+        projected
+            .keys
+            .iter()
+            .map(|k| k.id.as_str())
+            .collect::<Vec<_>>(),
         vec![ContactKeyId::ED25519, ContactKeyId::ML_DSA_87]
     );
     assert!(projected
