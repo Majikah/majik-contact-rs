@@ -218,8 +218,10 @@ mod contact {
         let mut c = test_contact(1);
         c.update_label("Alice").update_notes("secret note");
         let card = c.to_contact_card();
+        assert_eq!(card.schema_version, 2);
         assert_eq!(card.id, c.id());
         assert_eq!(card.label, "Alice");
+        assert_eq!(card.keys, c.get_public_keys_base64());
         assert_eq!(card.public_key, c.address());
         assert_eq!(card.fingerprint, c.fingerprint());
         assert_eq!(card.ml_key, c.ml_key());
@@ -246,8 +248,10 @@ mod contact {
         assert_eq!(
             v,
             serde_json::json!({
+                "schemaVersion": 2,
                 "id": c.id(),
                 "fingerprint": c.fingerprint(),
+                "keys": c.get_public_keys_base64(),
                 "meta": {
                     "label": "Alice", "notes": "Test", "blocked": true,
                     "createdAt": "2025-01-01T00:00:00.000Z",
@@ -296,7 +300,7 @@ mod contact {
     #[test]
     fn from_json_accepts_ts_persisted_records_without_meta() {
         let raw = serde_json::json!({
-            "id": "x", "fingerprint": "f", "publicKeyBase64": b64(&[1, 2, 3]), "mlKey": "ml"
+            "id": "x", "fingerprint": "f", "publicKeyBase64": b64(&[1, 2, 3]), "mlKey": b64(b"ml")
         });
         let c = MajikContact::from_json(serde_json::from_value(raw).unwrap()).unwrap();
         assert_eq!(c.public_key().raw, vec![1, 2, 3]);
@@ -308,40 +312,34 @@ mod contact {
     fn from_json_rejects_invalid_base64_and_wraps_errors() {
         let mut s = test_contact(1).to_json();
         s.public_key_base64 = "!!!not base64!!!".into();
-        let e = MajikContact::from_json(s).unwrap_err();
-        assert_eq!(e.message(), "Failed to deserialize MajikContact");
-        assert!(std::error::Error::source(&e).is_some());
+        let e = MajikContact::from_json(serde_json::to_value(s).unwrap()).unwrap_err();
+        assert!(e.message().contains("compatibility alias"));
 
         let mut s = test_contact(1).to_json();
         s.id = String::new();
-        let e = MajikContact::from_json(s).unwrap_err();
-        assert_eq!(e.message(), "Failed to deserialize MajikContact");
+        let e = MajikContact::from_json(serde_json::to_value(s).unwrap()).unwrap_err();
+        assert!(e.message().contains("V2 contact ID"));
     }
 
     #[test]
-    fn from_json_decodes_like_atob() {
-        let mut s = test_contact(1).to_json();
-        s.public_key_base64 = "AQID".into();
-        assert_eq!(
-            MajikContact::from_json(s.clone()).unwrap().public_key().raw,
-            [1, 2, 3]
-        );
-        s.public_key_base64 = "AQI".into(); // missing padding accepted
-        assert_eq!(
-            MajikContact::from_json(s.clone()).unwrap().public_key().raw,
-            [1, 2]
-        );
-        s.public_key_base64 = "AQ ID\n".into(); // whitespace ignored
-        assert_eq!(
-            MajikContact::from_json(s.clone()).unwrap().public_key().raw,
-            [1, 2, 3]
-        );
-        s.public_key_base64 = String::new(); // empty key is structurally valid
-        assert!(MajikContact::from_json(s)
-            .unwrap()
-            .public_key()
-            .raw
-            .is_empty());
+    fn from_json_requires_canonical_base64() {
+        let legacy = |public_key: &str| {
+            serde_json::json!({
+                "id": "legacy",
+                "fingerprint": "legacy-fingerprint",
+                "publicKeyBase64": public_key,
+                "mlKey": b64(b"ml"),
+            })
+        };
+
+        let parsed = MajikContact::from_json(legacy("AQID")).unwrap();
+        assert_eq!(parsed.public_key().raw, [1, 2, 3]);
+
+        for invalid in ["AQI", "AQ ID\n", ""] {
+            let error = MajikContact::from_json(legacy(invalid)).unwrap_err();
+            assert_eq!(error.message(), "Failed to deserialize MajikContact");
+            assert!(std::error::Error::source(&error).is_some());
+        }
     }
 
     fn identity() -> MajikMessageIdentityJSON {
