@@ -653,7 +653,7 @@ mod group {
                 mime_type: None,
             }))
             .map(|_| ()),
-            "Invalid data-URL format",
+            "Photo bytes are empty",
         );
         assert_eq!(g.meta.photo_base64, None);
         assert_eq!(g.meta.updated_at, ts);
