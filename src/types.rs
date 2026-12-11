@@ -158,6 +158,42 @@ pub struct SerializedMajikContact {
     pub ml_dsa_public_key_base64: Option<String>,
 }
 
+/// Explicit name for the legacy unversioned contact schema.
+pub type SerializedMajikContactV1 = SerializedMajikContact;
+
+/// Version 2 JSON representation of a contact. The algorithm-indexed key
+/// collection is canonical; flat key fields are required compatibility aliases.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SerializedMajikContactV2 {
+    /// Schema version. Currently always 2.
+    pub schema_version: u8,
+    /// Application-level contact identifier.
+    pub id: String,
+    /// Cryptographic identity fingerprint.
+    pub fingerprint: String,
+    /// Canonically ordered public-key entries.
+    pub keys: Vec<SerializedContactPublicKeyEntry>,
+    /// Persisted contact metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<MajikContactMeta>,
+    /// Cached registration state, when known.
+    #[serde(
+        default,
+        rename = "majikah_registered",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub majikah_registered: Option<bool>,
+    /// Deprecated X25519 compatibility alias.
+    pub public_key_base64: String,
+    /// Deprecated ML-KEM-768 compatibility alias.
+    pub ml_key: String,
+    /// Deprecated Ed25519 compatibility alias.
+    pub ed_public_key_base64: String,
+    /// Deprecated ML-DSA-87 compatibility alias.
+    pub ml_dsa_public_key_base64: String,
+}
+
 /// Initialization data used to construct a [`MajikContact`](crate::MajikContact).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MajikContactData {
@@ -207,6 +243,34 @@ pub struct MajikContactCard {
         skip_serializing_if = "Option::is_none"
     )]
     pub ml_dsa_public_key_base64: Option<String>,
+}
+
+/// Explicit name for the legacy unversioned contact-card schema.
+pub type MajikContactCardV1 = MajikContactCard;
+
+/// Version 2 compact public contact representation. The key collection is
+/// canonical and all four historical aliases are derived from it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MajikContactCardV2 {
+    /// Schema version. Currently always 2.
+    pub schema_version: u8,
+    /// Application-level contact identifier.
+    pub id: String,
+    /// Human-readable contact label.
+    pub label: String,
+    /// Cryptographic identity fingerprint.
+    pub fingerprint: String,
+    /// Canonically ordered public-key entries.
+    pub keys: Vec<SerializedContactPublicKeyEntry>,
+    /// Deprecated X25519 compatibility alias.
+    pub public_key: String,
+    /// Deprecated ML-KEM-768 compatibility alias.
+    pub ml_key: String,
+    /// Deprecated Ed25519 compatibility alias.
+    pub ed_public_key_base64: String,
+    /// Deprecated ML-DSA-87 compatibility alias.
+    pub ml_dsa_public_key_base64: String,
 }
 
 /* -------------------------------
@@ -330,4 +394,56 @@ impl From<&[u8]> for PhotoInput {
     fn from(b: &[u8]) -> Self {
         PhotoInput::Bytes(b.to_vec())
     }
+}
+
+/* -------------------------------
+ * Algorithm-indexed Contact V2
+ * ------------------------------- */
+
+/// Raw public-key bytes stored in a live algorithm-indexed contact.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContactPublicKeyEntry {
+    /// Known or future namespaced public-key identifier.
+    pub id: String,
+    /// Owned raw public-key bytes. Getters return detached copies.
+    pub public_key: Vec<u8>,
+}
+
+/// Base64-encoded public-key entry used by JSON and contact-card wire formats.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SerializedContactPublicKeyEntry {
+    /// Known or future namespaced public-key identifier.
+    pub id: String,
+    /// Canonical Base64-encoded public-key bytes.
+    pub public_key: String,
+}
+
+/// Initialization data for the canonical algorithm-indexed contact model.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MajikContactDataV2 {
+    /// Application-level contact identifier.
+    pub id: String,
+    /// Existing cryptographic identity fingerprint.
+    pub fingerprint: String,
+    /// Raw-byte public-key entries.
+    pub keys: Vec<ContactPublicKeyEntry>,
+    /// Optional partial contact metadata.
+    pub meta: Option<MajikContactMeta>,
+    /// Optional cached registration state.
+    pub majikah_registered: Option<bool>,
+}
+
+/// Structural equivalent of Majik Signature V2's expected-signer descriptor.
+///
+/// Contact does not depend on Majik Signature or Majik Key. The caller selects
+/// the signature algorithm IDs and remains responsible for authenticating the
+/// Contact and its key bindings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContactExpectedSignerV2 {
+    /// Contact fingerprint used as the signer identity.
+    pub signer_id: String,
+    /// Selected algorithm-specific public keys, in identifier order.
+    pub keys: Vec<SerializedContactPublicKeyEntry>,
 }

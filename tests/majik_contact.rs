@@ -100,14 +100,14 @@ mod contact {
                 label: Some("Bob".into()),
                 ..Default::default()
             }),
-            Some("ed".into()),
-            Some("mldsa".into()),
+            Some(b64(b"ed")),
+            Some(b64(b"mldsa")),
         )
         .unwrap();
         assert_eq!(c.id(), src.id());
         assert_eq!(c.meta.label.as_deref(), Some("Bob"));
-        assert_eq!(c.ed_public_key_base64(), "ed");
-        assert_eq!(c.ml_dsa_public_key_base64(), "mldsa");
+        assert_eq!(c.ed_public_key_base64(), b64(b"ed"));
+        assert_eq!(c.ml_dsa_public_key_base64(), b64(b"mldsa"));
     }
 
     #[test]
@@ -145,7 +145,10 @@ mod contact {
         let mut c = test_contact(1);
         let before = c.meta.updated_at.clone().unwrap();
         tick();
-        c.update_label("Alice").update_notes("Verified");
+        c.update_label("Alice")
+            .unwrap()
+            .update_notes("Verified")
+            .unwrap();
         assert_eq!(c.meta.label.as_deref(), Some("Alice"));
         assert_eq!(c.meta.notes.as_deref(), Some("Verified"));
         assert!(c.meta.updated_at.as_deref().unwrap() > before.as_str());
@@ -154,13 +157,13 @@ mod contact {
     #[test]
     fn update_meta_merges_and_preserves_untouched_fields() {
         let mut c = test_contact(1);
-        c.update_label("Alice");
+        c.update_label("Alice").unwrap();
         let mut patch = MajikContactMeta {
             notes: Some("n".into()),
             ..Default::default()
         };
         patch.extra.insert("tier".into(), serde_json::json!("gold"));
-        c.update_meta(patch);
+        c.update_meta(patch).unwrap();
         assert_eq!(c.meta.label.as_deref(), Some("Alice"));
         assert_eq!(c.meta.notes.as_deref(), Some("n"));
         assert_eq!(c.meta.extra["tier"], "gold");
@@ -207,19 +210,24 @@ mod contact {
     fn display_name_prefers_label_then_address() {
         let mut c = test_contact(1);
         assert_eq!(c.display_name(), c.address());
-        c.update_label("Alice");
+        c.update_label("Alice").unwrap();
         assert_eq!(c.display_name(), "Alice");
-        c.update_label("");
+        c.update_label("").unwrap();
         assert_eq!(c.display_name(), c.address());
     }
 
     #[test]
     fn contact_card_contains_public_identity_only() {
         let mut c = test_contact(1);
-        c.update_label("Alice").update_notes("secret note");
-        let card = c.to_contact_card();
+        c.update_label("Alice")
+            .unwrap()
+            .update_notes("secret note")
+            .unwrap();
+        let card = c.to_contact_card().unwrap();
+        assert_eq!(card.schema_version, 2);
         assert_eq!(card.id, c.id());
         assert_eq!(card.label, "Alice");
+        assert_eq!(card.keys, c.get_public_keys_base64());
         assert_eq!(card.public_key, c.address());
         assert_eq!(card.fingerprint, c.fingerprint());
         assert_eq!(card.ml_key, c.ml_key());
@@ -242,12 +250,14 @@ mod contact {
             ..Default::default()
         });
         let c = MajikContact::new(d).unwrap();
-        let v = serde_json::to_value(c.to_json()).unwrap();
+        let v = serde_json::to_value(c.to_json().unwrap()).unwrap();
         assert_eq!(
             v,
             serde_json::json!({
+                "schemaVersion": 2,
                 "id": c.id(),
                 "fingerprint": c.fingerprint(),
+                "keys": c.get_public_keys_base64(),
                 "meta": {
                     "label": "Alice", "notes": "Test", "blocked": true,
                     "createdAt": "2025-01-01T00:00:00.000Z",
@@ -264,12 +274,12 @@ mod contact {
 
     #[test]
     fn unchecked_status_is_omitted_and_false_is_kept() {
-        let v = serde_json::to_value(test_contact(1).to_json()).unwrap();
+        let v = serde_json::to_value(test_contact(1).to_json().unwrap()).unwrap();
         assert!(v.get("majikah_registered").is_none());
         let mut c = test_contact(1);
         c.set_majikah_status(false);
         assert_eq!(
-            serde_json::to_value(c.to_json()).unwrap()["majikah_registered"],
+            serde_json::to_value(c.to_json().unwrap()).unwrap()["majikah_registered"],
             false
         );
     }
@@ -284,10 +294,10 @@ mod contact {
         patch
             .extra
             .insert("tier".into(), serde_json::json!({"level": 2}));
-        c.update_meta(patch).block();
+        c.update_meta(patch).unwrap().block();
         c.set_majikah_status(true);
 
-        let text = serde_json::to_string(&c.to_json()).unwrap();
+        let text = serde_json::to_string(&c.to_json().unwrap()).unwrap();
         let back = MajikContact::from_json(serde_json::from_str(&text).unwrap()).unwrap();
         assert_eq!(back, c);
         assert_eq!(back.meta.extra["tier"]["level"], 2);
@@ -296,7 +306,7 @@ mod contact {
     #[test]
     fn from_json_accepts_ts_persisted_records_without_meta() {
         let raw = serde_json::json!({
-            "id": "x", "fingerprint": "f", "publicKeyBase64": b64(&[1, 2, 3]), "mlKey": "ml"
+            "id": "x", "fingerprint": "f", "publicKeyBase64": b64(&[1, 2, 3]), "mlKey": b64(b"ml")
         });
         let c = MajikContact::from_json(serde_json::from_value(raw).unwrap()).unwrap();
         assert_eq!(c.public_key().raw, vec![1, 2, 3]);
@@ -305,43 +315,37 @@ mod contact {
     }
 
     #[test]
-    fn from_json_rejects_invalid_base64_and_wraps_errors() {
-        let mut s = test_contact(1).to_json();
+    fn from_json_rejects_inconsistent_v2_aliases_and_invalid_identity_fields() {
+        let mut s = test_contact(1).to_json().unwrap();
         s.public_key_base64 = "!!!not base64!!!".into();
-        let e = MajikContact::from_json(s).unwrap_err();
-        assert_eq!(e.message(), "Failed to deserialize MajikContact");
-        assert!(std::error::Error::source(&e).is_some());
+        let e = MajikContact::from_json(serde_json::to_value(s).unwrap()).unwrap_err();
+        assert!(e.message().contains("compatibility alias"));
 
-        let mut s = test_contact(1).to_json();
+        let mut s = test_contact(1).to_json().unwrap();
         s.id = String::new();
-        let e = MajikContact::from_json(s).unwrap_err();
-        assert_eq!(e.message(), "Failed to deserialize MajikContact");
+        let e = MajikContact::from_json(serde_json::to_value(s).unwrap()).unwrap_err();
+        assert!(e.message().contains("V2 contact ID"));
     }
 
     #[test]
-    fn from_json_decodes_like_atob() {
-        let mut s = test_contact(1).to_json();
-        s.public_key_base64 = "AQID".into();
-        assert_eq!(
-            MajikContact::from_json(s.clone()).unwrap().public_key().raw,
-            [1, 2, 3]
-        );
-        s.public_key_base64 = "AQI".into(); // missing padding accepted
-        assert_eq!(
-            MajikContact::from_json(s.clone()).unwrap().public_key().raw,
-            [1, 2]
-        );
-        s.public_key_base64 = "AQ ID\n".into(); // whitespace ignored
-        assert_eq!(
-            MajikContact::from_json(s.clone()).unwrap().public_key().raw,
-            [1, 2, 3]
-        );
-        s.public_key_base64 = String::new(); // empty key is structurally valid
-        assert!(MajikContact::from_json(s)
-            .unwrap()
-            .public_key()
-            .raw
-            .is_empty());
+    fn from_json_requires_canonical_base64() {
+        let legacy = |public_key: &str| {
+            serde_json::json!({
+                "id": "legacy",
+                "fingerprint": "legacy-fingerprint",
+                "publicKeyBase64": public_key,
+                "mlKey": b64(b"ml"),
+            })
+        };
+
+        let parsed = MajikContact::from_json(legacy("AQID")).unwrap();
+        assert_eq!(parsed.public_key().raw, [1, 2, 3]);
+
+        for invalid in ["AQI", "AQ ID\n", ""] {
+            let error = MajikContact::from_json(legacy(invalid)).unwrap_err();
+            assert_eq!(error.message(), "Failed to deserialize MajikContact");
+            assert!(std::error::Error::source(&error).is_some());
+        }
     }
 
     fn identity() -> MajikMessageIdentityJSON {
@@ -349,7 +353,7 @@ mod contact {
             id: "identity-001".into(),
             user_id: "user-001".into(),
             public_key: b64(&bytes(1, 32)),
-            ml_key: "ml".into(),
+            ml_key: b64(b"ml"),
             phash: "ph".into(),
             label: "Remote User".into(),
             timestamp: "2026-01-05T12:00:00.000Z".into(),
@@ -362,7 +366,7 @@ mod contact {
         let c = MajikContact::from_identity_json(&identity()).unwrap();
         assert_eq!(c.id(), "identity-001");
         assert_eq!(c.fingerprint(), "identity-001");
-        assert_eq!(c.ml_key(), "ml");
+        assert_eq!(c.ml_key(), b64(b"ml"));
         assert_eq!(c.public_key().raw, bytes(1, 32));
         assert_eq!(c.meta.label.as_deref(), Some("Remote User"));
         assert_eq!(
@@ -402,10 +406,25 @@ mod contact {
     }
 
     #[test]
+    fn from_identity_json_rejects_noncanonical_or_oversized_public_key_encoding() {
+        let mut i = identity();
+        i.public_key = "AQI".into();
+        assert!(MajikContact::from_identity_json(&i).is_err());
+
+        let mut i = identity();
+        i.public_key = format!("AQ ID{}", char::from(10));
+        assert!(MajikContact::from_identity_json(&i).is_err());
+
+        let mut i = identity();
+        i.public_key = "A".repeat(4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3) + 1);
+        assert!(MajikContact::from_identity_json(&i).is_err());
+    }
+
+    #[test]
     fn identity_json_serde_uses_snake_case() {
         let v = serde_json::to_value(identity()).unwrap();
         assert_eq!(v["user_id"], "user-001");
-        assert_eq!(v["ml_key"], "ml");
+        assert_eq!(v["ml_key"], b64(b"ml"));
         let back: MajikMessageIdentityJSON = serde_json::from_value(v).unwrap();
         assert_eq!(back, identity());
     }
@@ -568,12 +587,14 @@ mod group {
         g.update_name("  New Name  ")
             .unwrap()
             .update_description("  desc  ")
-            .set_color(Some("  #002968 "));
+            .unwrap()
+            .set_color(Some("  #002968 "))
+            .unwrap();
         assert_eq!(g.meta.name, "New Name");
         assert_eq!(g.meta.description, "desc");
         assert_eq!(g.meta.color.as_deref(), Some("#002968"));
         assert!(g.meta.updated_at > ts);
-        g.clear_color();
+        g.clear_color().unwrap();
         assert_eq!(g.meta.color, None);
         group_err(g.update_name("").map(|_| ()), "Group name");
         group_err(g.update_name("favorites").map(|_| ()), "reserved");
@@ -617,12 +638,10 @@ mod group {
             mime_type: None,
         }))
         .unwrap();
-        assert!(g
-            .meta
-            .photo_base64
-            .as_deref()
-            .unwrap()
-            .starts_with("data:application/octet-stream;base64,"));
+        assert_eq!(
+            g.meta.photo_base64.as_deref(),
+            Some("data:image/jpeg;base64,CQ==")
+        );
 
         g.clear_photo();
         assert_eq!(g.meta.photo_base64, None);
@@ -642,17 +661,14 @@ mod group {
         ] {
             group_err(block_on(g.set_photo(bad)).map(|_| ()), "");
         }
-        group_err(
-            block_on(g.set_photo("abc===")).map(|_| ()),
-            "not a valid base64 string",
-        );
+        group_err(block_on(g.set_photo("abc===")).map(|_| ()), "Base64");
         group_err(
             block_on(g.set_photo(PhotoInput::Blob {
                 data: vec![],
                 mime_type: None,
             }))
             .map(|_| ()),
-            "Invalid data-URL format",
+            "Photo bytes are empty",
         );
         assert_eq!(g.meta.photo_base64, None);
         assert_eq!(g.meta.updated_at, ts);
@@ -662,8 +678,8 @@ mod group {
     fn data_url_validation_matches_the_ts_regex() {
         let ok = |s: &str| block_on(normalize_photo_to_base64(s)).is_ok();
         assert!(ok("data:image/png;base64,AAAA"));
-        assert!(!ok("data:image/svg+xml;base64,AAAA")); // '+' is not in the media-type class
-        assert!(ok("data:application/x-foo_bar;base64,AA=="));
+        assert!(!ok("data:image/svg+xml;base64,AAAA"));
+        assert!(!ok("data:application/x-foo_bar;base64,AA=="));
         assert!(ok("data:image/png;base64,AA-_"));
         assert!(!ok("data:image/png;base64,AA=A"));
         assert!(!ok("data:image/png;charset=x;base64,AAAA"));
@@ -672,8 +688,8 @@ mod group {
     #[test]
     fn raw_base64_accepts_url_safe_alphabet() {
         assert_eq!(
-            block_on(normalize_photo_to_base64("ab-_cd==")).unwrap(),
-            "data:image/jpeg;base64,ab-_cd=="
+            block_on(normalize_photo_to_base64("AA-_")).unwrap(),
+            "data:image/jpeg;base64,AA+/"
         );
     }
 
@@ -768,9 +784,9 @@ mod group {
     #[test]
     fn static_merge_options_and_inheritance() {
         let mut a = group("a", "Alpha", &["1"]);
-        a.update_description("desc");
+        a.update_description("desc").unwrap();
         block_on(a.set_photo("aW1hZ2VkYXRh")).unwrap();
-        a.set_color(Some("#fff"));
+        a.set_color(Some("#fff")).unwrap();
         let b = group("b", "Beta", &["2"]);
 
         let m = MajikContactGroup::merge(
@@ -895,8 +911,8 @@ mod group {
             Some(vec!["a".into(), "b".into()]),
         )
         .unwrap();
-        g.set_color(Some("#002968"));
-        let v = serde_json::to_value(g.to_json()).unwrap();
+        g.set_color(Some("#002968")).unwrap();
+        let v = serde_json::to_value(g.to_json().unwrap()).unwrap();
         assert_eq!(v["id"], "eng");
         assert_eq!(v["isSystem"], false);
         assert_eq!(v["memberIds"], serde_json::json!(["a", "b"]));
@@ -905,23 +921,23 @@ mod group {
         assert!(v["meta"]["photoBase64"].is_null());
         assert!(v["meta"]["createdAt"].is_string());
 
-        let back = MajikContactGroup::from_json_str(&g.to_json_string()).unwrap();
+        let back = MajikContactGroup::from_json_str(&g.to_json_string().unwrap()).unwrap();
         assert_eq!(back, g);
     }
 
     #[test]
     fn color_is_omitted_from_json_when_unset() {
-        let v = serde_json::to_value(group("g", "G", &[]).to_json()).unwrap();
+        let v = serde_json::to_value(group("g", "G", &[]).to_json().unwrap()).unwrap();
         assert!(v["meta"].get("color").is_none());
     }
 
     #[test]
     fn from_json_applies_constructor_validation() {
-        let mut s = group("g", "G", &["a"]).to_json();
+        let mut s = group("g", "G", &["a"]).to_json().unwrap();
         s.member_ids = vec!["a".into(), "a".into()];
         group_err(MajikContactGroup::from_json(s), "duplicates");
 
-        let mut s = group("g", "G", &[]).to_json();
+        let mut s = group("g", "G", &[]).to_json().unwrap();
         s.meta.name = "Favorites".into();
         group_err(MajikContactGroup::from_json(s), "reserved");
 
@@ -947,7 +963,7 @@ mod group {
     #[test]
     fn system_group_json_round_trip() {
         let f = MajikContactGroup::create_favorites();
-        let back = MajikContactGroup::from_json(f.to_json()).unwrap();
+        let back = MajikContactGroup::from_json(f.to_json().unwrap()).unwrap();
         assert!(back.is_system() && back.is_favorites());
         assert_eq!(back.meta.name, "Favorites");
     }
