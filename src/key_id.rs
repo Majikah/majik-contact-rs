@@ -93,8 +93,6 @@ pub fn is_valid_contact_key_id(value: &str) -> bool {
     let identifier_tail: Vec<u8> = identifier_chars.collect();
     identifier_tail.len() <= 95
         && identifier_tail.iter().all(|b| {
-            b.is_ascii_lowercase()
-                || b.is_ascii_digit()
-                || matches!(*b, b'.' | b'_' | b'-')
+            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(*b, b'.' | b'_' | b'-')
         })
 }
