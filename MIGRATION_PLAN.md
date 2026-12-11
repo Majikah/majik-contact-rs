@@ -33,6 +33,7 @@ This plan records the migration of the Rust port to the stable Contact 1.0.0 dat
 - [x] Retain the legacy constructor, accessors, and fixed-field types as compatibility adapters.
 - [x] Enforce contact ID, fingerprint, key-count, per-key, and aggregate-key limits.
 - [x] Add regression tests for ordering, duplicates, unknown IDs, defensive copies, limits, and legacy adapters.
+- [x] Assert every exported key-ID constant matches the TypeScript 1.0.0 identifier string, is unique, and satisfies the shared namespace grammar.
 
 ## Phase 2 — V2 schemas and V1 migration
 

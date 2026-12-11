@@ -17,6 +17,7 @@ include = [
     "CHANGELOG.md",
     "MIGRATION_GUIDE.md",
     "SECURITY.md",
+    "MIGRATION_PLAN.md",
     "LICENSE",
 ]
 
@@ -32,7 +33,7 @@ indexmap = "~2.7.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-# 0.3.36 is the latest line selected here that is compatible with Rust 1.80.
+# Pin the tested time release to retain Rust 1.80 support.
 time = { version = "=0.3.36", default-features = false, features = ["std"] }
 
 [dev-dependencies]

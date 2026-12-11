@@ -48,7 +48,7 @@ These are generic resource limits. The crate intentionally does not impose algor
 - Metadata keys named `__proto__`, `prototype`, and `constructor` are rejected.
 - Publicly mutable contact/group metadata is revalidated before serialization.
 - Group batch and set operations validate the complete proposed state before applying it, so failed operations do not partially mutate membership.
-- Typed byte views are copied by their actual supplied bytes; no caller-owned buffer is retained as internal mutable state.
+- Supplied public-key byte buffers are copied into the owned model, and getters return detached copies; no caller-owned mutable buffer is retained as internal state.
 
 ## Photo and network boundary
 
