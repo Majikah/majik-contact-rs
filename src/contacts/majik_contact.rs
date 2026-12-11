@@ -8,8 +8,10 @@ use crate::security_limits::SecurityLimits;
 use crate::types::{
     ContactExpectedSignerV2, ContactPublicKeyEntry, MajikContactCard, MajikContactData,
     MajikContactDataV2, MajikContactMeta, MajikKeyAddress, MajikMessageIdentityJSON,
-    SerializedContactPublicKeyEntry, SerializedMajikContact, X25519RawKey,
+    MajikContactCardV2, SerializedContactPublicKeyEntry, SerializedMajikContactV2,
+    X25519RawKey,
 };
+use crate::serialization::normalize_serialized_majik_contact;
 use crate::utils::{array_to_base64, base64_to_bytes, js_len, now_iso};
 
 type Result<T> = std::result::Result<T, MajikContactError>;
@@ -622,52 +624,110 @@ impl MajikContact {
     }
 
     /// Converts the contact into a shareable card (no notes/timestamps).
-    pub fn to_contact_card(&self) -> MajikContactCard {
-        MajikContactCard {
+    pub fn to_contact_card(&self) -> MajikContactCardV2 {
+        let keys = self.get_public_keys_base64();
+        MajikContactCardV2 {
+            schema_version: 2,
             id: self.id.clone(),
             label: self.meta.label.clone().unwrap_or_default(),
-            public_key: self.address(),
             fingerprint: self.fingerprint.clone(),
-            ml_key: self.ml_key.clone(),
-            ed_public_key_base64: Some(self.ed_public_key_base64.clone()),
-            ml_dsa_public_key_base64: Some(self.ml_dsa_public_key_base64.clone()),
+            keys,
+            public_key: self.get_public_key_base64(ContactKeyId::X25519)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            ml_key: self.get_public_key_base64(ContactKeyId::ML_KEM_768)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            ed_public_key_base64: self.get_public_key_base64(ContactKeyId::ED25519)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            ml_dsa_public_key_base64: self.get_public_key_base64(ContactKeyId::ML_DSA_87)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
         }
     }
 
-    /// Serializes the contact into its persistent JSON-compatible form.
-    pub fn to_json(&self) -> SerializedMajikContact {
-        SerializedMajikContact {
+    /// Serializes the contact into canonical schemaVersion 2 JSON form.
+    ///
+    /// Keys are sorted by namespaced ID and legacy flat fields are derived aliases.
+    pub fn to_json(&self) -> SerializedMajikContactV2 {
+        SerializedMajikContactV2 {
+            schema_version: 2,
             id: self.id.clone(),
             fingerprint: self.fingerprint.clone(),
+            keys: self.get_public_keys_base64(),
             meta: Some(self.meta.clone()),
-            public_key_base64: self.address(),
             majikah_registered: self.majikah_registered,
-            ml_key: self.ml_key.clone(),
-            ed_public_key_base64: Some(self.ed_public_key_base64.clone()),
-            ml_dsa_public_key_base64: Some(self.ml_dsa_public_key_base64.clone()),
+            public_key_base64: self.get_public_key_base64(ContactKeyId::X25519)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            ml_key: self.get_public_key_base64(ContactKeyId::ML_KEM_768)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            ed_public_key_base64: self.get_public_key_base64(ContactKeyId::ED25519)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            ml_dsa_public_key_base64: self.get_public_key_base64(ContactKeyId::ML_DSA_87)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
         }
     }
 
-    /// Reconstructs a contact from its serialized representation.
+    /// Reconstructs a version-neutral contact from either V1 or V2 JSON data.
     ///
-    /// # Errors
-    /// [`MajikContactError`] ("Failed to deserialize MajikContact") when the public key is not
-    /// valid base64 or the data fails validation.
-    pub fn from_json(serialized: SerializedMajikContact) -> Result<Self> {
+    /// Unversioned V1 records are migrated. Explicit V2 records are validated,
+    /// sorted, and checked for alias consistency before the runtime Contact is built.
+    /// An unknown explicit schema version is reported directly.
+    pub fn from_json(serialized: serde_json::Value) -> Result<Self> {
         const FAIL: &str = "Failed to deserialize MajikContact";
-        let raw = base64_to_bytes(&serialized.public_key_base64)
-            .map_err(|e| MajikContactError::with_cause(FAIL, e))?;
-        Self::new(MajikContactData {
-            id: serialized.id,
-            fingerprint: serialized.fingerprint,
-            meta: serialized.meta,
-            public_key: X25519RawKey { raw },
-            majikah_registered: serialized.majikah_registered,
-            ml_key: serialized.ml_key,
-            ed_public_key_base64: serialized.ed_public_key_base64,
-            ml_dsa_public_key_base64: serialized.ml_dsa_public_key_base64,
+        let has_explicit_version = serialized.get("schemaVersion").is_some();
+        let normalized = normalize_serialized_majik_contact(serialized)
+            .map_err(|e| if has_explicit_version {
+                e
+            } else {
+                MajikContactError::with_cause(FAIL, e)
+            })?;
+
+        let keys = normalized
+            .keys
+            .into_iter()
+            .map(|entry| {
+                let public_key = base64_to_bytes(&entry.public_key)
+                    .map_err(|e| MajikContactError::with_cause(FAIL, e))?;
+                Ok(ContactPublicKeyEntry {
+                    id: entry.id,
+                    public_key,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+
+        Self::new_v2(MajikContactDataV2 {
+            id: normalized.id,
+            fingerprint: normalized.fingerprint,
+            keys,
+            meta: normalized.meta,
+            majikah_registered: normalized.majikah_registered,
         })
-        .map_err(|e| MajikContactError::with_cause(FAIL, e))
+        .map_err(|e| if has_explicit_version {
+            e
+        } else {
+            MajikContactError::with_cause(FAIL, e)
+        })
+    }
+
+    /// Reconstructs a contact directly from the legacy V1 struct.
+    pub fn from_json_v1(serialized: crate::types::SerializedMajikContact) -> Result<Self> {
+        let value = serde_json::to_value(serialized)
+            .map_err(|e| MajikContactError::with_cause("Failed to deserialize MajikContact", e))?;
+        Self::from_json(value)
     }
 
     /// Creates a contact from a Majik Message-style identity payload.
