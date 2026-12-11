@@ -2,7 +2,7 @@
 name = "majik-contact"
 version = "1.0.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.88"
 description = "A versioned, algorithm-indexed contact and public-identity data model with V1 migration and bounded input validation."
 license = "Apache-2.0"
 authors = ["Zelijah"]
@@ -28,13 +28,11 @@ path = "src/mod.rs"
 
 [dependencies]
 base64 = "0.23.1"
-# Keep the 2.7 line to preserve the crate's declared Rust 1.80 MSRV.
-indexmap = "~2.7.1"
+indexmap = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-# Pin the tested time release to retain Rust 1.80 support.
-time = { version = "=0.3.36", default-features = false, features = ["std"] }
+time = { version = "0.3.47", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 base64 = "0.23.1"

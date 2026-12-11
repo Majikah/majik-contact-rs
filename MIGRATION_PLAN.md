@@ -82,7 +82,7 @@ This plan records the migration of the Rust port to the stable Contact 1.0.0 dat
 - [x] Add `SECURITY.md`, `CHANGELOG.md`, and this Rust-specific V1-to-V2 migration guide.
 - [x] Rewrite README examples and trust-boundary/API guidance for the actual Rust API.
 - [x] Add crate-level rustdoc and docs.rs metadata.
-- [x] Add CI jobs for stable Rust, the declared Rust 1.80 MSRV, formatting, Clippy, tests, docs, and a package publish dry-run.
+- [x] Add CI jobs for stable Rust, the declared Rust 1.88 MSRV, formatting, Clippy, tests, docs, and a package publish dry-run.
 - [x] Add a dependency advisory audit using `cargo audit`.
 - [x] Audit runtime dependencies: no implicit network client or Majik Key/Majik Signature runtime dependency.
 

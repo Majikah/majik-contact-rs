@@ -40,13 +40,13 @@ jobs:
         run: cargo publish --dry-run --locked
 
   msrv:
-    name: Minimum supported Rust (1.80)
+    name: Minimum supported Rust (1.88)
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@1.80.0
+      - uses: dtolnay/rust-toolchain@1.88.0
         with:
           components: rustfmt, clippy
 

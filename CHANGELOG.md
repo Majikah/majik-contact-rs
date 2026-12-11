@@ -40,6 +40,7 @@ First stable Rust release aligned with the TypeScript Contact 1.0.0 V2 contract.
 
 ### Notes
 
+- Minimum supported Rust version is 1.88.0. This matches the patched `time` dependency line (0.3.47 or newer) and is tested in CI.
 - This is a data model; it does not implement cryptographic primitives, authenticate contact sources, or establish trust in key material.
 - The V2 `keys` array is canonical. Historical aliases must match their corresponding indexed entries.
 - Remote group photo retrieval is the application's responsibility.

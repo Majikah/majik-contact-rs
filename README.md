@@ -31,7 +31,7 @@ Add the crate to your project:
 majik-contact = "1.0.0"
 ```
 
-The crate uses Rust 2021 and declares Rust 1.80 as its minimum supported version (MSRV).
+The crate uses Rust 2021 and declares Rust 1.88 as its minimum supported version (MSRV).
 
 ## Create a V2 contact
 
