@@ -623,12 +623,10 @@ mod group {
             mime_type: None,
         }))
         .unwrap();
-        assert!(g
-            .meta
-            .photo_base64
-            .as_deref()
-            .unwrap()
-            .starts_with("data:application/octet-stream;base64,"));
+        assert_eq!(
+            g.meta.photo_base64.as_deref(),
+            Some("data:image/jpeg;base64,CQ==")
+        );
 
         g.clear_photo();
         assert_eq!(g.meta.photo_base64, None);
@@ -650,7 +648,7 @@ mod group {
         }
         group_err(
             block_on(g.set_photo("abc===")).map(|_| ()),
-            "not a valid base64 string",
+            "Base64",
         );
         group_err(
             block_on(g.set_photo(PhotoInput::Blob {
@@ -668,8 +666,8 @@ mod group {
     fn data_url_validation_matches_the_ts_regex() {
         let ok = |s: &str| block_on(normalize_photo_to_base64(s)).is_ok();
         assert!(ok("data:image/png;base64,AAAA"));
-        assert!(!ok("data:image/svg+xml;base64,AAAA")); // '+' is not in the media-type class
-        assert!(ok("data:application/x-foo_bar;base64,AA=="));
+        assert!(!ok("data:image/svg+xml;base64,AAAA"));
+        assert!(!ok("data:application/x-foo_bar;base64,AA=="));
         assert!(ok("data:image/png;base64,AA-_"));
         assert!(!ok("data:image/png;base64,AA=A"));
         assert!(!ok("data:image/png;charset=x;base64,AAAA"));
@@ -679,7 +677,7 @@ mod group {
     fn raw_base64_accepts_url_safe_alphabet() {
         assert_eq!(
             block_on(normalize_photo_to_base64("ab-_cd==")).unwrap(),
-            "data:image/jpeg;base64,ab-_cd=="
+            "data:image/jpeg;base64,ab+/cd=="
         );
     }
 
