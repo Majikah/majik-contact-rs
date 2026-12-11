@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::errors::MajikContactError;
 use crate::key_id::{is_valid_contact_key_id, ContactKeyId};
+use crate::security::clone_contact_metadata;
 use crate::security_limits::SecurityLimits;
 use crate::serialization::normalize_serialized_majik_contact;
 use crate::types::{
@@ -112,6 +113,7 @@ impl MajikContact {
         if let Some(patch) = data.meta {
             merge_meta(&mut meta, patch);
         }
+        let meta = clone_contact_metadata(&meta)?;
 
         // Populate the indexed map for canonical legacy key encodings. The legacy accessors
         // keep their original string semantics during the compatibility window.
@@ -214,6 +216,7 @@ impl MajikContact {
         if let Some(patch) = data.meta {
             merge_meta(&mut meta, patch);
         }
+        let meta = clone_contact_metadata(&meta)?;
 
         let mut contact = Self {
             id: data.id,
@@ -535,24 +538,30 @@ impl MajikContact {
 
     /// Partially updates the metadata: only fields present in `updates` are replaced
     /// (including custom fields in `extra`). Always refreshes `updated_at`.
-    pub fn update_meta(&mut self, updates: MajikContactMeta) -> &mut Self {
-        merge_meta(&mut self.meta, updates);
+    pub fn update_meta(&mut self, updates: MajikContactMeta) -> Result<&mut Self> {
+        let mut candidate = self.meta.clone();
+        merge_meta(&mut candidate, updates);
+        self.meta = clone_contact_metadata(&candidate)?;
         self.update_timestamp();
-        self
+        Ok(self)
     }
 
-    /// Updates the contact's display label.
-    pub fn update_label(&mut self, label: impl Into<String>) -> &mut Self {
-        self.meta.label = Some(label.into());
+    /// Updates the contact's display label after validating the aggregate metadata budget.
+    pub fn update_label(&mut self, label: impl Into<String>) -> Result<&mut Self> {
+        let mut candidate = self.meta.clone();
+        candidate.label = Some(label.into());
+        self.meta = clone_contact_metadata(&candidate)?;
         self.update_timestamp();
-        self
+        Ok(self)
     }
 
-    /// Updates the contact's notes.
-    pub fn update_notes(&mut self, notes: impl Into<String>) -> &mut Self {
-        self.meta.notes = Some(notes.into());
+    /// Updates the contact's notes after validating the aggregate metadata budget.
+    pub fn update_notes(&mut self, notes: impl Into<String>) -> Result<&mut Self> {
+        let mut candidate = self.meta.clone();
+        candidate.notes = Some(notes.into());
+        self.meta = clone_contact_metadata(&candidate)?;
         self.update_timestamp();
-        self
+        Ok(self)
     }
 
     /// Whether the contact is currently blocked.
@@ -623,12 +632,13 @@ impl MajikContact {
     }
 
     /// Converts the contact into a shareable card (no notes/timestamps).
-    pub fn to_contact_card(&self) -> MajikContactCardV2 {
+    pub fn to_contact_card(&self) -> Result<MajikContactCardV2> {
+        let meta = clone_contact_metadata(&self.meta)?;
         let keys = self.get_public_keys_base64();
-        MajikContactCardV2 {
+        Ok(MajikContactCardV2 {
             schema_version: 2,
             id: self.id.clone(),
-            label: self.meta.label.clone().unwrap_or_default(),
+            label: meta.label.clone().unwrap_or_default(),
             fingerprint: self.fingerprint.clone(),
             keys,
             public_key: self
@@ -651,19 +661,20 @@ impl MajikContact {
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-        }
+        })
     }
 
     /// Serializes the contact into canonical schemaVersion 2 JSON form.
     ///
     /// Keys are sorted by namespaced ID and legacy flat fields are derived aliases.
-    pub fn to_json(&self) -> SerializedMajikContactV2 {
-        SerializedMajikContactV2 {
+    pub fn to_json(&self) -> Result<SerializedMajikContactV2> {
+        let meta = clone_contact_metadata(&self.meta)?;
+        Ok(SerializedMajikContactV2 {
             schema_version: 2,
             id: self.id.clone(),
             fingerprint: self.fingerprint.clone(),
             keys: self.get_public_keys_base64(),
-            meta: Some(self.meta.clone()),
+            meta: Some(meta),
             majikah_registered: self.majikah_registered,
             public_key_base64: self
                 .get_public_key_base64(ContactKeyId::X25519)
@@ -685,7 +696,7 @@ impl MajikContact {
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
-        }
+        })
     }
 
     /// Reconstructs a version-neutral contact from either V1 or V2 JSON data.
