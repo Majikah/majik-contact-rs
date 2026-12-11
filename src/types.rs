@@ -447,6 +447,3 @@ pub struct ContactExpectedSignerV2 {
     /// Selected algorithm-specific public keys, in identifier order.
     pub keys: Vec<SerializedContactPublicKeyEntry>,
 }
-
-/// Explicit name for the versioned contact V2 schema.
-pub type SerializedMajikContactV2Record = SerializedMajikContactV2;
