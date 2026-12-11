@@ -160,7 +160,7 @@ fn v1_and_v2_contact_cards_normalize_to_the_same_v2_contract() {
 fn contact_from_json_accepts_v1_and_v2_and_to_json_always_emits_v2() {
     let v1 = legacy_contact();
     let from_v1 = MajikContact::from_json_v1(v1.clone()).unwrap();
-    let serialized_v2 = from_v1.to_json();
+    let serialized_v2 = from_v1.to_json().unwrap();
 
     assert_eq!(serialized_v2.schema_version, 2);
     assert_eq!(serialized_v2.keys, from_v1.get_public_keys_base64());
