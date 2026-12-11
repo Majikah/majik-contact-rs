@@ -145,7 +145,7 @@ mod contact {
         let mut c = test_contact(1);
         let before = c.meta.updated_at.clone().unwrap();
         tick();
-        c.update_label("Alice").update_notes("Verified");
+        c.update_label("Alice").unwrap().update_notes("Verified").unwrap();
         assert_eq!(c.meta.label.as_deref(), Some("Alice"));
         assert_eq!(c.meta.notes.as_deref(), Some("Verified"));
         assert!(c.meta.updated_at.as_deref().unwrap() > before.as_str());
@@ -154,13 +154,13 @@ mod contact {
     #[test]
     fn update_meta_merges_and_preserves_untouched_fields() {
         let mut c = test_contact(1);
-        c.update_label("Alice");
+        c.update_label("Alice").unwrap();
         let mut patch = MajikContactMeta {
             notes: Some("n".into()),
             ..Default::default()
         };
         patch.extra.insert("tier".into(), serde_json::json!("gold"));
-        c.update_meta(patch);
+        c.update_meta(patch).unwrap();
         assert_eq!(c.meta.label.as_deref(), Some("Alice"));
         assert_eq!(c.meta.notes.as_deref(), Some("n"));
         assert_eq!(c.meta.extra["tier"], "gold");
@@ -207,7 +207,7 @@ mod contact {
     fn display_name_prefers_label_then_address() {
         let mut c = test_contact(1);
         assert_eq!(c.display_name(), c.address());
-        c.update_label("Alice");
+        c.update_label("Alice").unwrap();
         assert_eq!(c.display_name(), "Alice");
         c.update_label("");
         assert_eq!(c.display_name(), c.address());
@@ -216,8 +216,8 @@ mod contact {
     #[test]
     fn contact_card_contains_public_identity_only() {
         let mut c = test_contact(1);
-        c.update_label("Alice").update_notes("secret note");
-        let card = c.to_contact_card();
+        c.update_label("Alice").unwrap().update_notes("secret note").unwrap();
+        let card = c.to_contact_card().unwrap();
         assert_eq!(card.schema_version, 2);
         assert_eq!(card.id, c.id());
         assert_eq!(card.label, "Alice");
@@ -244,7 +244,7 @@ mod contact {
             ..Default::default()
         });
         let c = MajikContact::new(d).unwrap();
-        let v = serde_json::to_value(c.to_json()).unwrap();
+        let v = serde_json::to_value(c.to_json().unwrap()).unwrap();
         assert_eq!(
             v,
             serde_json::json!({
@@ -268,12 +268,12 @@ mod contact {
 
     #[test]
     fn unchecked_status_is_omitted_and_false_is_kept() {
-        let v = serde_json::to_value(test_contact(1).to_json()).unwrap();
+        let v = serde_json::to_value(test_contact(1).to_json().unwrap()).unwrap();
         assert!(v.get("majikah_registered").is_none());
         let mut c = test_contact(1);
         c.set_majikah_status(false);
         assert_eq!(
-            serde_json::to_value(c.to_json()).unwrap()["majikah_registered"],
+            serde_json::to_value(c.to_json().unwrap()).unwrap()["majikah_registered"],
             false
         );
     }
@@ -288,10 +288,10 @@ mod contact {
         patch
             .extra
             .insert("tier".into(), serde_json::json!({"level": 2}));
-        c.update_meta(patch).block();
+        c.update_meta(patch).unwrap().block();
         c.set_majikah_status(true);
 
-        let text = serde_json::to_string(&c.to_json()).unwrap();
+        let text = serde_json::to_string(&c.to_json().unwrap()).unwrap();
         let back = MajikContact::from_json(serde_json::from_str(&text).unwrap()).unwrap();
         assert_eq!(back, c);
         assert_eq!(back.meta.extra["tier"]["level"], 2);
@@ -310,12 +310,12 @@ mod contact {
 
     #[test]
     fn from_json_rejects_inconsistent_v2_aliases_and_invalid_identity_fields() {
-        let mut s = test_contact(1).to_json();
+        let mut s = test_contact(1).to_json().unwrap();
         s.public_key_base64 = "!!!not base64!!!".into();
         let e = MajikContact::from_json(serde_json::to_value(s).unwrap()).unwrap_err();
         assert!(e.message().contains("compatibility alias"));
 
-        let mut s = test_contact(1).to_json();
+        let mut s = test_contact(1).to_json().unwrap();
         s.id = String::new();
         let e = MajikContact::from_json(serde_json::to_value(s).unwrap()).unwrap_err();
         assert!(e.message().contains("V2 contact ID"));
