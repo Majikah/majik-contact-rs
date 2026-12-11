@@ -148,3 +148,41 @@ fn constructor_and_serialization_revalidate_metadata() {
     assert!(contact.to_json().is_err());
     assert!(contact.to_contact_card().is_err());
 }
+
+
+#[test]
+fn V1_and_V2_json_normalization_rejects_unsafe_metadata() {
+    let v2 = json!({
+        "schemaVersion": 2,
+        "id": "contact",
+        "fingerprint": "fingerprint",
+        "keys": [],
+        "meta": {
+            "label": "Contact",
+            "constructor": {"polluted": true}
+        },
+        "publicKeyBase64": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    });
+    assert!(normalize_serialized_majik_contact(v2)
+        .unwrap_err()
+        .to_string()
+        .contains("metadata"));
+
+    let mut v1 = serde_json::json!({
+        "id": "legacy-contact",
+        "fingerprint": "legacy-fingerprint",
+        "publicKeyBase64": helpers::b64(&[1, 2, 3]),
+        "mlKey": helpers::b64(&[4, 5, 6]),
+        "meta": {"__proto__": {"polluted": true}}
+    });
+    assert!(normalize_serialized_majik_contact(v1.clone())
+        .unwrap_err()
+        .to_string()
+        .contains("metadata"));
+
+    v1["meta"] = json!({"label": "Legacy"});
+    assert!(normalize_serialized_majik_contact(v1).is_ok());
+}
