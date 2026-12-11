@@ -309,7 +309,7 @@ mod contact {
     }
 
     #[test]
-    fn from_json_rejects_invalid_base64_and_wraps_errors() {
+    fn from_json_rejects_inconsistent_v2_aliases_and_invalid_identity_fields() {
         let mut s = test_contact(1).to_json();
         s.public_key_base64 = "!!!not base64!!!".into();
         let e = MajikContact::from_json(serde_json::to_value(s).unwrap()).unwrap_err();
