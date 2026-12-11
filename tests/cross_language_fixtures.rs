@@ -11,8 +11,10 @@ use serde_json::Value;
 
 #[test]
 fn typescript_v1_and_v2_contact_fixtures_normalize_to_identical_v2() {
-    let v1: Value = serde_json::from_str(include_str!("fixtures/typescript-v1-contact.json")).unwrap();
-    let v2: Value = serde_json::from_str(include_str!("fixtures/typescript-v2-contact.json")).unwrap();
+    let v1: Value =
+        serde_json::from_str(include_str!("fixtures/typescript-v1-contact.json")).unwrap();
+    let v2: Value =
+        serde_json::from_str(include_str!("fixtures/typescript-v2-contact.json")).unwrap();
     let expected: SerializedMajikContactV2 =
         serde_json::from_str(include_str!("fixtures/typescript-v2-contact.json")).unwrap();
 
