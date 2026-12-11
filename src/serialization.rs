@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::errors::MajikContactError;
+use crate::security::validate_contact_metadata;
 use crate::key_id::is_valid_contact_key_id;
 use crate::security_limits::SecurityLimits;
 use crate::types::{
@@ -193,6 +194,11 @@ fn migrate_contact_value(value: Value) -> Result<SerializedMajikContactV2> {
     let v1: SerializedMajikContact = serde_json::from_value(value.clone())
         .map_err(|e| MajikContactError::with_cause("V1 serialized contact is malformed", e))?;
     assert_contact_identity(&v1.id, &v1.fingerprint, "V1 contact")?;
+    if let Some(meta) = &v1.meta {
+        validate_contact_metadata(meta).map_err(|error| {
+            MajikContactError::with_cause("V1 contact metadata is invalid", error)
+        })?;
+    }
 
     let fields = vec![
         (
@@ -258,6 +264,11 @@ pub fn normalize_serialized_majik_contact(value: Value) -> Result<SerializedMaji
                     MajikContactError::with_cause("V2 serialized contact is malformed", e)
                 })?;
             assert_contact_identity(&v2.id, &v2.fingerprint, "V2 contact")?;
+            if let Some(meta) = &v2.meta {
+                validate_contact_metadata(meta).map_err(|error| {
+                    MajikContactError::with_cause("V2 contact metadata is invalid", error)
+                })?;
+            }
             v2.keys = normalize_key_entries(v2.keys, "V2 contact")?;
             assert_aliases_match(&v2.keys, &value, &CONTACT_ALIASES, "V2 contact")?;
             Ok(v2)
