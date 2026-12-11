@@ -25,7 +25,10 @@ fn group_and_contact_ids_are_bounded_and_reject_control_characters() {
 
     let mut g = group("group", "Group", vec![]);
     assert!(g
-        .add_member("c".repeat(SecurityLimits::MAX_CONTACT_ID_LENGTH + 1).as_str())
+        .add_member(
+            "c".repeat(SecurityLimits::MAX_CONTACT_ID_LENGTH + 1)
+                .as_str()
+        )
         .is_err());
     assert!(g.add_member("bad\0id").is_err());
 }
@@ -110,12 +113,18 @@ fn group_metadata_limits_are_enforced_on_construction_and_mutation() {
     let mut g = group("metadata", "Metadata", vec![]);
     let before = g.meta.clone();
     assert!(g
-        .update_description("x".repeat(SecurityLimits::MAX_GROUP_DESCRIPTION_LENGTH + 1).as_str())
+        .update_description(
+            "x".repeat(SecurityLimits::MAX_GROUP_DESCRIPTION_LENGTH + 1)
+                .as_str()
+        )
         .is_err());
     assert_eq!(g.meta, before);
 
     assert!(g
-        .set_color(Some("x".repeat(SecurityLimits::MAX_GROUP_COLOR_LENGTH + 1).as_str()))
+        .set_color(Some(
+            "x".repeat(SecurityLimits::MAX_GROUP_COLOR_LENGTH + 1)
+                .as_str()
+        ))
         .is_err());
     assert_eq!(g.meta, before);
 
