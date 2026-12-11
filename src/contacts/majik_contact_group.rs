@@ -26,7 +26,7 @@ fn err(msg: impl Into<String>) -> MajikContactGroupError {
 /// Blocked) whose names are locked. Membership is an insertion-ordered set, so each contact ID
 /// occurs at most once and [`list_member_ids`](Self::list_member_ids) is stable.
 ///
-/// Mutators return `&mut Self` for chaining. Static [`merge`](Self::merge) /
+/// Mutators return `&mut Self` or `Result<&mut Self>` when validating input. Static [`merge`](Self::merge) /
 /// [`intersect`](Self::intersect) create a **new** group; [`merge_with`](Self::merge_with) /
 /// [`intersect_with`](Self::intersect_with) mutate the current one.
 ///
@@ -34,7 +34,9 @@ fn err(msg: impl Into<String>) -> MajikContactGroupError {
 /// use majik_contact::MajikContactGroup;
 ///
 /// let mut team = MajikContactGroup::create("engineering", "Engineering", None, None)?;
-/// team.update_description("Engineering contacts").add_member("alice")?.set_color(Some("#002968"));
+/// team.update_description("Engineering contacts")?
+///     .add_member("alice")?
+///     .set_color(Some("#002968"))?;
 /// assert_eq!(team.member_count(), 1);
 /// # Ok::<(), majik_contact::MajikContactGroupError>(())
 /// ```
