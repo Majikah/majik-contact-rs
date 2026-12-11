@@ -233,3 +233,50 @@ fn expected_signer_projection_uses_only_requested_keys_and_sorts_them() {
         .to_expected_signer_v2(&["pq:missing-signature-key"])
         .is_err());
 }
+
+
+fn legacy_contact_data() -> MajikContactData {
+    MajikContactData {
+        id: "legacy-contact".into(),
+        public_key: X25519RawKey { raw: vec![1, 2, 3] },
+        fingerprint: "legacy-fingerprint".into(),
+        ml_key: b64(&[4, 5, 6]),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn legacy_constructor_rejects_empty_x25519_public_key() {
+    let mut data = legacy_contact_data();
+    data.public_key.raw.clear();
+
+    assert!(MajikContact::new(data).is_err());
+}
+
+#[test]
+fn legacy_constructor_rejects_malformed_required_and_optional_base64_keys() {
+    let mut malformed_ml = legacy_contact_data();
+    malformed_ml.ml_key = "not-base64".into();
+    assert!(MajikContact::new(malformed_ml).is_err());
+
+    let mut malformed_ed25519 = legacy_contact_data();
+    malformed_ed25519.ed_public_key_base64 = Some("not-base64".into());
+    assert!(MajikContact::new(malformed_ed25519).is_err());
+
+    let mut malformed_ml_dsa = legacy_contact_data();
+    malformed_ml_dsa.ml_dsa_public_key_base64 = Some("AQI".into());
+    assert!(MajikContact::new(malformed_ml_dsa).is_err());
+}
+
+#[test]
+fn legacy_constructor_treats_empty_optional_aliases_as_absent() {
+    let mut data = legacy_contact_data();
+    data.ed_public_key_base64 = Some(String::new());
+    data.ml_dsa_public_key_base64 = Some(String::new());
+
+    let contact = MajikContact::new(data).unwrap();
+    assert!(contact.has_public_key(ContactKeyId::X25519).unwrap());
+    assert!(contact.has_public_key(ContactKeyId::ML_KEM_768).unwrap());
+    assert!(!contact.has_public_key(ContactKeyId::ED25519).unwrap());
+    assert!(!contact.has_public_key(ContactKeyId::ML_DSA_87).unwrap());
+}
