@@ -1,95 +1,110 @@
-# Majik Contact Rust 1.0.0 Parity Plan
+# Majik Contact Rust 1.0.0 Release Plan
 
-This document tracks the Rust port's migration to the stable contract and security posture established by `@majikah/majik-contact` 1.0.0.
+**Reference:** [`@majikah/majik-contact` 1.0.0](https://github.com/Majikah/majik-contact)  
+**Rust crate:** [`majik-contact`](https://github.com/Majikah/majik-contact-rs)  
+**Last updated:** 2026-12-12
 
-The TypeScript repository is the behavioral and wire-format reference. Rust should preserve the same schemas, validation rules, limits, ordering, migration behavior, and trust boundaries while retaining idiomatic Rust APIs.
+This plan records the migration of the Rust port to the stable Contact 1.0.0 data and wire-format contract. The TypeScript package is the behavioral reference; Rust preserves its schemas, validation limits, normalization rules, and trust boundaries while keeping idiomatic Rust APIs.
 
-## Release target
+## Release target and decisions
 
-- TypeScript reference: `Majikah/majik-contact` 1.0.0.
-- Rust target: prepare `majik-contact` 1.0.0 for crates.io only after all implementation, documentation, CI, and security gates below pass.
-- The Rust crate must not be published as 1.0.0 until the final release-readiness review is complete.
+- Crate version: `1.0.0`, matching TypeScript.
+- Canonical in-memory and wire format: algorithm-indexed V2.
+- Compatibility: continue reading unversioned V1 contacts/cards and keep the historical fixed-field API and V2 aliases during the compatibility window.
+- In-memory keys: owned raw `Vec<u8>`; Base64 is used at serialization/string boundaries only.
+- Ordering: deterministic identifier ordering; unknown but well-formed namespaced IDs are preserved.
+- Dependencies: no runtime Majik Key or Majik Signature dependency; no HTTP client or implicit remote photo fetching.
+- Trust: a Contact or expected-signer projection does not authenticate identity, key binding, or signer trust.
+- Public-key buffers contain public data; the crate does not promise secret-key zeroization.
 
-## Compatibility and architecture decisions
+## Phase 0 — Audit and architecture
 
-- Keep one version-neutral `MajikContact` Rust type; do not introduce separate V1/V2 runtime classes or versioned module paths.
-- V2 is the canonical in-memory and serialized contact/card model. Continue accepting legacy V1 records and provide explicit V1-to-V2 migration/normalization helpers.
-- Store public-key material as owned raw `Vec<u8>` values in memory. Base64 is used only at JSON/card and explicitly encoded API boundaries.
-- Use a deterministic, ordered key map and preserve unknown, well-formed namespaced key identifiers.
-- Keep the Rust crate independent of Majik Key and Majik Signature at runtime. Mirror the stable key-identifier strings locally and provide a structural expected-signer projection.
-- Public keys remain public data. Do not claim deterministic zeroization of public-key buffers.
-- Do not add algorithm-specific public-key sizes. Apply only documented generic resource bounds.
-- A Contact or expected-signer projection does not authenticate identity or establish trust. Integrators must authenticate the source and key binding.
+- [x] Inspect TypeScript 1.0.0 and record its stable schema/validation contract.
+- [x] Inspect the Rust API, serialization, photo handling, security boundaries, tests, and CI.
+- [x] Record compatibility, dependency, and trust-boundary decisions.
 
-## Parity checklist
+## Phase 1 — Algorithm-indexed, byte-native contact model
 
-### Phase 0 — Baseline audit and migration plan
-- [x] Inspect the TypeScript 1.0.0 repository and its final security-hardening scope.
-- [x] Inspect the current Rust crate, public API, serialization, photo handling, tests, and CI.
-- [x] Record the contract decisions, security gaps, and implementation phases in this file.
-
-### Phase 1 — Algorithm-indexed, byte-native contact model
-- [x] Add the complete local `ContactKeyId` namespace from TypeScript, including classic, PQ KEM, PQ signatures, hash-based signatures, Falcon/FN-DSA, LMS, and Web3 IDs.
-- [x] Validate namespaced IDs while allowing unknown future IDs that satisfy the namespace grammar.
+- [x] Add the local key-identifier namespace covering classical, PQ KEM, PQ signatures, hash-based signatures, Falcon/FN-DSA, LMS, and Web3 IDs.
+- [x] Validate the bounded namespaced-ID grammar while preserving unknown well-formed future IDs.
 - [x] Add V2 key-entry and initialization types.
-- [x] Replace fixed-field runtime key storage with a canonical ordered map of raw bytes.
-- [x] Add defensive-copy getters, deterministic key listing, `has/set/remove` operations, and explicit Base64 helpers.
-- [x] Retain the legacy constructor/factory/accessors as compatibility adapters.
-- [x] Enforce contact ID, fingerprint, key-count, individual-key, and aggregate-key limits.
-- [x] Add tests for unknown IDs, deterministic ordering, duplicate IDs, defensive copies, limits, and legacy adapters.
+- [x] Store owned raw key bytes in a deterministic ordered map.
+- [x] Add defensive-copy getters, listing, presence, mutation, removal, and explicit Base64 helpers.
+- [x] Retain the legacy constructor, accessors, and fixed-field types as compatibility adapters.
+- [x] Enforce contact ID, fingerprint, key-count, per-key, and aggregate-key limits.
+- [x] Add regression tests for ordering, duplicates, unknown IDs, defensive copies, limits, and legacy adapters.
 
-### Phase 2 — V2 schemas, V1 migration, and Signature V2 adapter
+## Phase 2 — V2 schemas and V1 migration
+
 - [x] Add explicit V1/V2 serialized contact and contact-card types.
-- [x] Emit V2 from all current serialization methods with sorted `keys` and the four required legacy aliases.
-- [x] Accept V1 and V2 input; reject unsupported versions, duplicate IDs, malformed entries, non-canonical Base64, and alias/key conflicts.
-- [x] Add idempotent normalize helpers and explicit V1-to-V2 migration helpers for contacts and cards.
-- [x] Preserve unknown namespaced IDs through parse/serialize and migration.
-- [x] Add a structural `ContactExpectedSignerV2` projection that requires a non-empty, unique caller-selected set of signer algorithms; never select KEM or wallet keys implicitly.
-- [x] Add cross-language JSON fixtures and exact wire-shape/round-trip tests.
+- [x] Emit V2 from contact/card serialization with sorted canonical `keys` and four legacy aliases.
+- [x] Read unversioned V1 and explicit V2 records through normalization helpers.
+- [x] Add explicit V1-to-V2 migration helpers for contacts and cards.
+- [x] Reject unsupported versions, duplicate IDs, malformed/non-canonical Base64, oversized keys, and alias conflicts.
+- [x] Preserve unknown namespaced IDs through V2 parse/serialize cycles.
+- [x] Add the structural expected-signer V2 projection with caller-selected algorithms.
+- [x] Preserve contacts without X25519 in V2; do not invent a replacement key or identity fingerprint.
+- [x] Add TypeScript-aligned V1/V2 contact and card golden fixtures with exact Rust round-trip assertions.
 
-### Phase 3 — Contact and metadata security hardening
-- [x] Add the TypeScript resource limits: contact ID 256, fingerprint 512, 64 keys/contact, 1 MiB/key, 4 MiB aggregate key bytes.
-- [x] Bound metadata depth (8), nodes (4,096), properties (1,024), array length (256), string length (16 KiB), and aggregate string bytes (256 KiB).
-- [x] Reject non-JSON metadata, non-finite numbers, excessive nesting/size, and forbidden property names (`__proto__`, `prototype`, `constructor`).
-- [x] Deep-copy metadata at construction/update boundaries and revalidate mutable metadata before serialization.
-- [x] Bound legacy encoded key strings before Base64 decoding.
-- [x] Ensure failed validation never partially mutates contact state.
+## Phase 3 — Contact and metadata security
 
-### Phase 4 — Contact-group parity and atomic operations
-- [x] Preserve the existing group batch operations and static/instance merge/intersection APIs.
-- [x] Add group ID 256, contact/member ID 256, group membership 10,000, and set-operation fan-in 64 limits.
-- [x] Bound descriptions (4,096), colors (64), names, timestamps, and serialized metadata.
-- [x] Revalidate mutable group metadata and photos at serialization boundaries.
-- [x] Ensure batch additions and set operations validate and compute the complete result before mutating state.
+- [x] Enforce contact ID 256, fingerprint 512, 64 keys/contact, 1 MiB/key, and 4 MiB aggregate key bytes.
+- [x] Bound metadata depth (8), nodes (4,096), properties (1,024), array length (256), string length (16 KiB), and total string bytes (256 KiB).
+- [x] Reject non-JSON metadata and forbidden property names (`__proto__`, `prototype`, `constructor`).
+- [x] Deep-copy and validate metadata at construction/update boundaries.
+- [x] Revalidate mutable metadata at V1/V2 parse and serialization boundaries.
+- [x] Bound encoded legacy key strings before Base64 decoding.
+- [x] Ensure failed metadata updates leave state unchanged.
+
+## Phase 4 — Contact-group parity and atomic operations
+
+- [x] Preserve group membership, system groups, and batch/set operation APIs.
+- [x] Enforce group ID 256, membership 10,000, set-operation fan-in 64, description 4,096, and color 64 limits.
+- [x] Revalidate mutable group metadata/photos when serializing.
+- [x] Validate and compute batch/set-operation results before mutating group membership.
 - [x] Add adversarial tests for oversized membership, fan-in, invalid IDs, duplicate inputs, and atomicity.
 
-### Phase 5 — Photo processing and network boundary hardening
-- [x] Remove implicit HTTP(S) photo fetching and remove the default `fetch` feature/dependency.
-- [x] Require application-controlled fetching; accept only local bytes, Base64, or data URLs.
-- [x] Enforce the 5 MiB photo limit and the TypeScript raster MIME allowlist (JPEG, PNG, WebP, GIF, AVIF, BMP).
-- [x] Reject SVG and unsupported/active document formats.
-- [x] Strictly validate and canonicalize Base64 data URLs; preserve exact byte-slice boundaries.
-- [x] Add tests for URL rejection, MIME rejection, SVG, malformed/non-canonical Base64, empty/oversized bytes, and unchanged state after failure.
+## Phase 5 — Photo and network boundary
 
-### Phase 6 — Adversarial regression suite, docs, and CI
-- [x] Port the TypeScript security regression cases to Rust where applicable.
-- [ ] Add serialization fuzz/property-style tests for malformed and oversized payloads.
-- [ ] Add `SECURITY.md`, `CHANGELOG.md`, a TypeScript-to-Rust migration guide, and a developer-friendly README/API reference.
-- [ ] Align CI with supported stable Rust and run formatting, Clippy, tests, docs, and dependency/security audits.
-- [x] Audit Cargo features and dependencies; no implicit network or unnecessary runtime dependency.
-- [x] Document all cross-language behavior differences and compatibility boundaries.
+- [x] Remove implicit HTTP(S) photo fetching and the HTTP client dependency/feature.
+- [x] Accept only caller-provided local bytes, Base64, or data URLs.
+- [x] Enforce the decoded 5 MiB limit and JPEG/PNG/WebP/GIF/AVIF/BMP allowlist.
+- [x] Reject SVG, unsupported MIME types, malformed and non-canonical Base64, and oversized payloads.
+- [x] Preserve exact byte-slice boundaries and leave failed mutations unchanged.
 
-### Phase 7 — Release readiness
-- [ ] Set crate/package metadata to 1.0.0 only after the parity implementation is complete.
-- [ ] Confirm README, changelog, Cargo metadata, lockfile, docs.rs, and CI agree on the release version.
-- [ ] Verify V1 fixtures still deserialize and V2 fixtures round-trip.
-- [ ] Verify the TypeScript and Rust implementations produce equivalent canonical JSON for shared fixtures.
-- [ ] Complete a final code/security review and verify crates.io publication readiness.
-- [ ] Publish only after explicit release approval.
+## Phase 6 — Regression tests, docs, and CI
 
-## Progress update rules
+- [x] Port the TypeScript security regression coverage applicable to Rust.
+- [x] Add deterministic property-style generated V2 contact/card round-trip tests.
+- [x] Add a repeatable malformed JSON corpus covering unsupported versions, malformed IDs/Base64, duplicates, alias conflicts, forbidden metadata, and oversized fields.
+- [x] Add shared golden JSON fixtures based on the TypeScript 1.0.0 V1/V2 serialization tests.
+- [x] Add `SECURITY.md`, `CHANGELOG.md`, and this Rust-specific V1-to-V2 migration guide.
+- [x] Rewrite README examples and trust-boundary/API guidance for the actual Rust API.
+- [x] Add crate-level rustdoc and docs.rs metadata.
+- [x] Add CI jobs for stable Rust, the declared Rust 1.80 MSRV, formatting, Clippy, tests, docs, and a package publish dry-run.
+- [x] Add a dependency advisory audit using `cargo audit`.
+- [x] Audit runtime dependencies: no implicit network client or Majik Key/Majik Signature runtime dependency.
 
-- Update this checklist in every implementation PR.
-- Mark an item complete only when code and relevant tests are present.
-- Record actual CI results and commit SHAs in the corresponding PR; do not mark a validation gate complete based only on local inspection.
-- Keep release/publication steps unchecked until separately verified.
+## Phase 7 — Release readiness
+
+- [x] Set crate version and release metadata to 1.0.0 to match the TypeScript package.
+- [x] Correct repository/homepage links to the Rust repository and align docs.rs/README/changelog metadata.
+- [x] Confirm `Cargo.toml` release metadata and packaged file allowlist.
+- [x] Keep `Cargo.lock` untracked, as this is a library crate; CI resolves a lock for advisory checks and validates locked build/package commands.
+- [x] Verify frozen V1 contact/card fixtures still normalize to V2.
+- [x] Verify canonical V2 golden fixtures, aliases, metadata, and key bytes round-trip.
+- [x] Verify Rust output against golden fixtures copied from the TypeScript 1.0.0 serialization contract.
+- [ ] Confirm the release-preparation PR passes every stable, MSRV, package dry-run, and dependency-audit CI job.
+- [ ] Complete final maintainer/security review of the release candidate.
+- [ ] Publish to crates.io only after explicit release approval and merge.
+- [ ] Create/push the `v1.0.0` tag only after the release PR is merged and verified.
+- [ ] Verify the published crates.io artifact and docs.rs page after publication.
+
+## Release notes
+
+- The TypeScript package version is the compatibility reference; the Rust crate is its idiomatic Rust port, not a source-compatible API.
+- V1 parsing and compatibility aliases are intentionally retained. Removing them requires a later breaking release and an explicit downstream migration plan.
+- No Cargo.lock is committed because the repository is a library crate and ignores it. The audit workflow generates a lock file transiently; CI also runs locked validation and a publish dry-run.
+- The publish workflow is tag-triggered and must validate that the `vX.Y.Z` tag matches the version in `Cargo.toml`.
+- Publication is not part of this PR. Do not create the tag or publish automatically from a release-preparation change.
+

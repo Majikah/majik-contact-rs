@@ -1,159 +1,217 @@
-# Majik Contact
+# Majik Contact (Rust)
 
-[![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
+[![Crates.io](https://img.shields.io/crates/v/majik-contact.svg?logo=rust&color=D34516)](https://crates.io/crates/majik-contact)
+[![Documentation](https://docs.rs/majik-contact/badge.svg)](https://docs.rs/majik-contact)
+[![License](https://img.shields.io/badge/License-Apache_2.0-D34516.svg)](https://opensource.org/licenses/Apache-2.0)
+[![CI](https://github.com/Majikah/majik-contact-rs/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Majikah/majik-contact-rs/actions/workflows/ci.yml)
 
-[![Crates.io](https://img.shields.io/crates/v/majik-contact.svg?logo=rust&color=D34516)](https://crates.io/crates/majik-contact) [![Documentation](https://docs.rs/majik-contact/badge.svg)](https://docs.rs/majik-contact) ![crates downloads](https://img.shields.io/crates/d/majik-contact?logo=rust&color=D34516) [![License](https://img.shields.io/badge/License-Apache_2.0-D34516.svg)](https://opensource.org/licenses/Apache-2.0) ![Rust](https://img.shields.io/badge/Rust-Ready-D34516) 
+**Majik Contact 1.0.0** is the Rust implementation of the versioned contact and public-identity model established by [`@majikah/majik-contact`](https://github.com/Majikah/majik-contact) 1.0.0.
 
-Pure-Rust port of `@majikah/majik-contact`: a cryptographically secure contact and identity
-model for Majikah (X25519 + ML-KEM / Ed25519 + ML-DSA public key material, metadata, and contact groups).
+It represents an identity using an application ID, fingerprint, metadata, and an extensible collection of public keys indexed by namespaced algorithm identifiers. The canonical V2 model stores owned raw key bytes in memory and serializes them as canonical Base64 strings.
 
-A lightweight, cryptographically secure contact model for building zero-trust, end-to-end encrypted systems.
+> **Trust boundary:** Majik Contact is a data model, not a cryptographic implementation or identity authority. It does not generate keys, sign, verify, encapsulate, derive secrets, authenticate contact sources, or decide whether a key is trusted. Applications must establish identity and key-binding trust independently.
 
-Majik Contact provides a structured way to represent identities using public keys, fingerprints, and post-quantum–ready cryptography (ML-KEM, ML-DSA). It is designed for use within the Majikah ecosystem and other decentralized messaging applications.
+## Features
 
-## Layout (mirrors the TypeScript package)
+- **Algorithm-indexed keys:** one ordered key collection supports classical, post-quantum, hybrid, Web3, and future namespaced identifiers.
+- **Byte-native in-memory API:** raw public-key bytes are used in memory; Base64 conversion happens at explicit serialization boundaries.
+- **Versioned wire formats:** V2 contact and contact-card output, with automatic reading and explicit migration of legacy unversioned V1 records.
+- **Deterministic output:** keys are sorted by identifier, and normalized records are stable and idempotent.
+- **Compatibility adapters:** the legacy fixed-field constructor, V1 types, accessors, and serialized aliases remain available during the compatibility window.
+- **Bounded untrusted input:** identity fields, keys, metadata, group membership, group descriptions, and photos have enforced limits.
+- **Atomic group operations:** batch membership and set operations validate the full result before changing state.
+- **No implicit network access:** group photo URLs are rejected; the application owns any remote retrieval policy.
 
-| TypeScript                      | Rust                                 |
-|---------------------------------|--------------------------------------|
-| `src/index.ts`                  | `src/mod.rs` (crate root, see below) |
-| `src/types.ts`                  | `src/types.rs` (interfaces → structs)|
-| `src/constants.ts`              | `src/constants.rs`                   |
-| `src/errors.ts`                 | `src/errors.rs`                      |
-| `src/utils.ts`                  | `src/utils.rs`                       |
-| `src/contacts/majik-contact.ts` | `src/contacts/majik_contact.rs`      |
-| `src/contacts/majik-contact-group.ts` | `src/contacts/majik_contact_group.rs` |
-| *(folder)*                      | `src/contacts/mod.rs`                |
-| `test/majik-contact.test.ts`    | `tests/majik_contact.rs`             |
-| `test/helpers/crypto.ts`        | `tests/helpers/mod.rs`               |
+## Installation
 
-The crate root is `src/mod.rs` via `[lib] path = "src/mod.rs"` in `Cargo.toml`. To use the
-conventional name instead, rename it to `lib.rs` and delete the `path` line.
+Add the crate to your project:
 
-## Algorithm-indexed byte-native Contact API
+```toml
+[dependencies]
+majik-contact = "1.0.0"
+```
 
-The Rust 1.0.0 parity migration is in progress. The implementation introduces algorithm-indexed
-public keys, versioned serialization, and bounded metadata and group operations while retaining
-the legacy fixed-field API and V1 wire records as compatibility adapters.
+The crate uses Rust 2021 and declares Rust 1.80 as its minimum supported version (MSRV).
+
+## Create a V2 contact
+
+Use `MajikContactDataV2` and `ContactPublicKeyEntry` for new integrations. The byte arrays below are illustrative placeholders, not valid cryptographic test vectors; supply public keys produced by the corresponding cryptographic implementation.
 
 ```rust
 use majik_contact::{
     ContactKeyId, ContactPublicKeyEntry, MajikContact, MajikContactDataV2,
 };
 
-let contact = MajikContact::new_v2(MajikContactDataV2 {
+let mut contact = MajikContact::new_v2(MajikContactDataV2 {
     id: "alice".into(),
     fingerprint: "authenticated-contact-fingerprint".into(),
     keys: vec![
         ContactPublicKeyEntry {
+            id: ContactKeyId::X25519.into(),
+            public_key: vec![0x11; 32],
+        },
+        ContactPublicKeyEntry {
+            id: ContactKeyId::ML_KEM_768.into(),
+            public_key: vec![0x22; 32],
+        },
+        ContactPublicKeyEntry {
             id: ContactKeyId::ED25519.into(),
-            public_key: ed25519_public_key_bytes,
+            public_key: vec![0x33; 32],
         },
         ContactPublicKeyEntry {
             id: ContactKeyId::ML_DSA_87.into(),
-            public_key: ml_dsa_public_key_bytes,
+            public_key: vec![0x44; 64],
         },
     ],
     ..Default::default()
 })?;
 
-let ed25519 = contact.get_public_key(ContactKeyId::ED25519)?;
-let signer = contact.to_expected_signer_v2(&[
+let ed25519 = contact
+    .get_public_key(ContactKeyId::ED25519)?
+    .expect("key was added during construction");
+
+// Mutations validate and copy the supplied bytes.
+contact.set_public_key("future:vendor-signature", [0x55, 0x66, 0x77])?;
+# Ok::<(), majik_contact::MajikContactError>(())
+```
+
+The constructor validates the identifier grammar, duplicate identifiers, non-empty key bytes, and generic resource limits. It deliberately does not enforce algorithm-specific key sizes or verify cryptographic material.
+
+## Manage public keys
+
+The key map is the canonical source of truth. Its deterministic ordering is based on the identifier string.
+
+```rust
+use majik_contact::{ContactKeyId, MajikContact};
+
+// Read a detached copy of one raw public key.
+let bytes: Option<Vec<u8>> = contact.get_public_key(ContactKeyId::ED25519)?;
+
+// Get every key as owned raw bytes, or use explicit Base64 wire helpers.
+let raw_entries = contact.get_public_keys();
+let encoded_one = contact.get_public_key_base64(ContactKeyId::ED25519)?;
+let encoded_all = contact.get_public_keys_base64();
+
+let has_x25519 = contact.has_public_key(ContactKeyId::X25519)?;
+contact.set_public_key(ContactKeyId::ML_DSA_65, [0x01, 0x02, 0x03])?;
+let removed = contact.remove_public_key(ContactKeyId::ML_DSA_65)?;
+# Ok::<(), majik_contact::MajikContactError>(())
+```
+
+Getters return owned copies, so modifying a returned `Vec<u8>` or collection does not mutate the contact. `set_public_key` adds or replaces an entry after validation. Removing a key does not change the contact ID or fingerprint.
+
+The local `ContactKeyId` constants cover the identifier set shared with the TypeScript package, including X25519, Ed25519, ML-KEM, ML-DSA, SLH-DSA, Falcon/FN-DSA, LMS, and selected Web3 identifiers. Well-formed future namespaced IDs are preserved. An identifier is metadata; it does not mean the crate implements that algorithm.
+
+## Serialize, restore, and migrate
+
+`to_json()` and `to_contact_card()` emit V2 and return `Result`, because mutable metadata is revalidated at the serialization boundary.
+
+```rust
+let serialized = contact.to_json()?;
+let json_text = serde_json::to_string_pretty(&serialized)?;
+
+let value: serde_json::Value = serde_json::from_str(&json_text)?;
+let restored = MajikContact::from_json(value)?;
+
+// The next serialization is canonical V2, even when the input was V1.
+let normalized_v2 = restored.to_json()?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+V2 uses the algorithm-indexed `keys` array as its canonical key representation. It also writes the historical X25519, ML-KEM-768, Ed25519, and ML-DSA-87 fields as compatibility aliases. The aliases are derived from `keys`; mismatches are rejected rather than silently repaired. A V2 contact may omit X25519; its legacy X25519 alias is then an empty string.
+
+Unversioned V1 contact JSON and contact cards remain readable. Use these helpers when migration should be explicit:
+
+- `normalize_serialized_majik_contact(Value)` validates V1 or V2 contact JSON and returns V2.
+- `migrate_majik_contact_v1_to_v2(SerializedMajikContact)` migrates a typed V1 contact record.
+- `normalize_majik_contact_card(Value)` validates V1 or V2 contact-card JSON and returns V2.
+- `migrate_majik_contact_card_v1_to_v2(MajikContactCard)` migrates a typed V1 card.
+- `MajikContact::from_json(Value)` automatically accepts either supported contact version.
+
+V1 contact records and cards require their historical X25519 and ML-KEM-768 fields. V2 can represent a different key set. See [MIGRATION_GUIDE.md](./MIGRATION_GUIDE.md) for migration examples and compatibility details.
+
+## Build a Majik Signature V2 expected signer
+
+A contact can produce a structural `ContactExpectedSignerV2` projection:
+
+```rust
+let expected_signer = contact.to_expected_signer_v2(&[
     ContactKeyId::ED25519,
     ContactKeyId::ML_DSA_87,
 ])?;
 # Ok::<(), majik_contact::MajikContactError>(())
 ```
 
-The key store uses deterministic identifier ordering and owns its byte buffers. Key getters return
-detached copies; JSON/Base64 conversion is explicit through `get_public_key_base64()` and
-`get_public_keys_base64()`. Future, well-formed namespaced identifiers are preserved.
+Only the exact identifiers selected by the caller are included. The method rejects an empty or duplicate selection, invalid identifiers, and missing keys. It does not infer that every contact key is a signature key; KEM keys and X25519 are not implicitly included. The caller must authenticate the contact and choose the verification policy before using the projection.
 
-`to_expected_signer_v2()` includes only the algorithms explicitly selected by the caller. It does
-not infer signer keys, include KEM keys, authenticate a contact, or establish trust in a fingerprint.
-Applications must authenticate the source of a Contact and its key binding before using it for
-verification.
+## Contact groups
 
-## Versioned serialization and migration
+`MajikContactGroup` manages an insertion-ordered set of contact IDs. Batch additions, removals, merge, and intersection operations are bounded; operations that return an error do not partially apply their changes.
 
-`MajikContact::to_json()` and `to_contact_card()` now emit schemaVersion 2 and return `Result`,
-so invalid public metadata is rejected instead of silently serialized. The algorithm-indexed `keys`
-array is canonical; the historical X25519, ML-KEM-768, Ed25519, and ML-DSA-87 fields remain as
-required compatibility aliases and are validated against the indexed entries.
+```rust
+use majik_contact::MajikContactGroup;
 
-Unversioned V1 JSON and V1 contact cards are accepted through migration helpers:
+let mut engineering =
+    MajikContactGroup::create("engineering", "Engineering", None, None)?;
+engineering.add_member(contact.id())?;
+let serialized_group = engineering.to_json()?;
+# Ok::<(), majik_contact::MajikContactGroupError>(())
+```
 
-- `normalize_serialized_majik_contact(Value)` validates either V1 or V2 input and returns V2.
-- `migrate_majik_contact_v1_to_v2(SerializedMajikContact)` explicitly migrates a typed V1 record.
-- `normalize_majik_contact_card(Value)` and `migrate_majik_contact_card_v1_to_v2(...)` do the
-  equivalent for contact cards.
-- `MajikContact::from_json(Value)` accepts either wire version; `from_json_v1(...)` is available
-  when a typed legacy V1 struct is more convenient.
+Group photo input accepts caller-supplied local bytes, Base64, or raster data URLs. The photo normalizer is asynchronous for API compatibility, but it never fetches a remote URL. For an image with a known MIME type, pass `PhotoInput::Blob`:
 
-Migration rejects non-canonical Base64, duplicate or malformed key identifiers, unsupported schema
-versions, oversized keys, and compatibility aliases that conflict with the canonical `keys` array.
-V2 normalization sorts entries deterministically and preserves unknown but well-formed namespaced IDs.
+```rust
+use majik_contact::PhotoInput;
 
-Contact metadata is deep-cloned and validated at construction, update, and export boundaries.
-`update_meta`, `update_label`, and `update_notes` return `Result` and commit changes only after the
-aggregate metadata budget passes. The same checks run again during V2 JSON and card export because
-`meta` remains publicly accessible for compatibility. See [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md)
-for the complete Rust 1.0.0 parity roadmap.
+engineering
+    .set_photo(PhotoInput::Blob {
+        data: image_bytes,
+        mime_type: Some("image/png".into()),
+    })
+    .await?;
+```
 
-## Crates
+Remote photo retrieval, redirects, and network egress are the application's responsibility. See [SECURITY.md](./SECURITY.md).
 
-`serde` / `serde_json` (wire-compatible JSON), `base64`, `indexmap` (insertion-ordered member set,
-like JS `Set`), `thiserror` (errors with `cause`), and `time` (ISO-8601 timestamps). The crate has
-no HTTP client dependency and never fetches remote photo URLs.
+## Security and resource limits
 
-## Porting notes
+The crate enforces limits for contact IDs, fingerprints, key counts and sizes, metadata traversal, group membership, group set-operation fan-in, group text fields, and photo payloads. Photos are restricted to JPEG, PNG, WebP, GIF, AVIF, and BMP; SVG and other active or unsupported formats are rejected.
 
-- **Wire format is unchanged.** Field names are identical to the TS JSON (`publicKeyBase64`,
-  `majikah_registered`, `memberIds`, `isSystem`, …), so records persisted by the TS package load as-is.
-- **Naming.** `camelCase` → `snake_case`; `getAddress()`/`getDisplayName()` → `address()`/`display_name()`.
-  `MajikContact.isBlocked(contact)` (static) → `MajikContact::is_contact_blocked`.
-  `MAJIK_API_RESPONSE` → `MajikApiResponse`. `SYSTEM_GROUP_IDS`/`SYSTEM_GROUP_NAMES` → `SystemGroupId` enum
-  (`as_str()`, `name()`) plus `SYSTEM_GROUP_ID_FAVORITES` / `SYSTEM_GROUP_ID_BLOCKED`.
-- **Sync API.** The TS methods that were `async` only for legacy WebCrypto support
-  (`toJSON`, `toContactCard`, `getAddress`, `fromIdentityJSON`) are plain functions. The Rust
-  `set_photo` / `normalize_photo_to_base64` methods remain async for API compatibility, but only
-  normalize caller-supplied local data; remote HTTP(S) URLs are rejected and never fetched.
-- **`TMeta` generic → `MajikContactMeta.extra`.** App-specific metadata fields are kept in a flattened
-  JSON map and survive round-trips. `Partial<MajikContactMeta>` is `MajikContactMeta` itself (all fields optional).
-- **Read-only fields** (`id`, `fingerprint`, keys) are private with accessors; `meta` stays public.
-- **Dropped checks.** Runtime `typeof`/`null`/`instanceof` validation and `Object.freeze` are enforced by Rust's types.
-  Behavioural validation (non-empty IDs, 64-char names, reserved names, duplicates, …) is unchanged, including
-  JS-compatible `trim()` and UTF-16 length counting.
-- **Photos.** `PhotoInput::{Text, Bytes, Blob}` replaces the `unknown` parameter. JPEG, PNG, WebP, GIF,
-  AVIF, and BMP are accepted; SVG and other MIME types are rejected. Inputs are bounded to 5 MiB,
-  Base64 is canonicalized, and remote URLs are left to an application-controlled fetch policy.
+These are input/resource controls, not cryptographic guarantees. The crate stores public information and does not provide private-key zeroization, identity authentication, secure storage, or output escaping. Applications must bound the raw request body before parsing JSON into `serde_json::Value`, authenticate contact provenance, apply algorithm-specific validation in the crypto layer, and safely render metadata.
 
+Read [SECURITY.md](./SECURITY.md) for the complete limits and integration responsibilities.
 
+## Rust and TypeScript API differences
 
----
+This is a Rust port, not a source-compatible TypeScript wrapper:
 
-## Contributing
+- Method and field names use Rust `snake_case`.
+- Operations that can fail validation return `Result`; callers should handle errors rather than assuming mutation or serialization always succeeds.
+- Rust key values are owned `Vec<u8>` buffers. Key getters return owned copies.
+- `MajikContact::from_json` accepts a `serde_json::Value`; use `serde_json` to parse the input text.
+- Photo normalization and group photo mutation remain async; photo URLs are rejected and are never fetched automatically.
+- The crate has no runtime dependency on Majik Key or Majik Signature. Its expected-signer type is structural.
 
-If you want to contribute or help extend support, reach out via email. All contributions are welcome!
+## Documentation
 
----
+- [V1 to V2 migration guide](./MIGRATION_GUIDE.md)
+- [Security policy and resource limits](./SECURITY.md)
+- [Changelog](./CHANGELOG.md)
+- [Rust API documentation](https://docs.rs/majik-contact)
+- [Migration and release checklist](./MIGRATION_PLAN.md)
 
-## License
+## Related Majikah projects
 
-[Apache-2.0](LICENSE) — free for personal and commercial use.
+- [Majik Contact — TypeScript](https://github.com/Majikah/majik-contact)
+- [Majik Key](https://github.com/Majikah/majik-key)
+- [Majik Signature](https://github.com/Majikah/majik-signature)
+- [Majik Contact — Rust](https://github.com/Majikah/majik-contact-rs)
 
----
+## License and maintainer
 
-## Author
+Licensed under [Apache-2.0](./LICENSE).
 
-Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https://majikah.solutions/about)
+Developed by **Josef Elijah Fabian (Zelijah)** for [Majikah Solutions OPC](https://majikah.solutions/about).
 
-**Developer**: Josef Elijah Fabian  
-**GitHub**: [https://github.com/jedlsf](https://github.com/jedlsf)  
-**Project Repository**: [https://github.com/Majikah/majik-contact-rs](https://github.com/Majikah/majik-contact-rs)
-
----
-
-## Contact
-
-- **Business Email**: [business@thezelijah.world](mailto:business@thezelijah.world)
-- **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
+- GitHub: [jedlsf](https://github.com/jedlsf)
+- Contact: [business@thezelijah.world](mailto:business@thezelijah.world)

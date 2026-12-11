@@ -5,6 +5,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     name: CI
@@ -20,6 +23,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: Verify release tag matches Cargo.toml
+        shell: bash
+        run: |
+          package_version="$(sed -n 's/^version = "\\(.*\\)"/\\1/p' Cargo.toml | head -n 1)"
+          test "$GITHUB_REF_NAME" = "v$package_version" || {
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $package_version"
+            exit 1
+          }
 
       - name: Publish
         env:
