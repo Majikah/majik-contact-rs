@@ -73,9 +73,27 @@ not infer signer keys, include KEM keys, authenticate a contact, or establish tr
 Applications must authenticate the source of a Contact and its key binding before using it for
 verification.
 
-This phase does not yet switch the existing `to_json()` and `to_contact_card()` methods to V2
-wire output. V1/V2 serialization, migration helpers, complete metadata/group hardening, and photo
-network-boundary changes are tracked in [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md).
+## Versioned serialization and migration
+
+`MajikContact::to_json()` and `to_contact_card()` now emit schemaVersion 2. The algorithm-indexed
+`keys` array is canonical; the historical X25519, ML-KEM-768, Ed25519, and ML-DSA-87 fields remain
+as required compatibility aliases and are validated against the indexed entries.
+
+Unversioned V1 JSON and V1 contact cards are accepted through migration helpers:
+
+- `normalize_serialized_majik_contact(Value)` validates either V1 or V2 input and returns V2.
+- `migrate_majik_contact_v1_to_v2(SerializedMajikContact)` explicitly migrates a typed V1 record.
+- `normalize_majik_contact_card(Value)` and `migrate_majik_contact_card_v1_to_v2(...)` do the
+  equivalent for contact cards.
+- `MajikContact::from_json(Value)` accepts either wire version; `from_json_v1(...)` is available
+  when a typed legacy V1 struct is more convenient.
+
+Migration rejects non-canonical Base64, duplicate or malformed key identifiers, unsupported schema
+versions, oversized keys, and compatibility aliases that conflict with the canonical `keys` array.
+V2 normalization sorts entries deterministically and preserves unknown but well-formed namespaced IDs.
+
+Metadata, group-operation, and photo-boundary hardening remain tracked in
+[`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md).
 
 ## Crates
 
