@@ -151,7 +151,7 @@ fn constructor_and_serialization_revalidate_metadata() {
 
 
 #[test]
-fn V1_and_V2_json_normalization_rejects_unsafe_metadata() {
+fn v1_and_v2_json_normalization_rejects_unsafe_metadata() {
     let v2 = json!({
         "schemaVersion": 2,
         "id": "contact",
