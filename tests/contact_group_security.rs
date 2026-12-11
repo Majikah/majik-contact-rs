@@ -44,7 +44,7 @@ fn initial_and_mutated_memberships_obey_the_ten_thousand_limit() {
     let mut g = group(
         "near-capacity",
         "Near Capacity",
-        ids("member", 0, SecurityLimits::MAX_GROUP_MEMBERS - 1),
+        ids("member", 0, SecurityLimits::MAX_GROUP_MEMBERS),
     );
     let before = g.list_member_ids();
     assert!(g.add_members(&["overflow"]).is_err());
