@@ -11,8 +11,8 @@ use crate::errors::MajikContactError;
 use crate::key_id::is_valid_contact_key_id;
 use crate::security_limits::SecurityLimits;
 use crate::types::{
-    MajikContactCard, MajikContactCardV2, SerializedContactPublicKeyEntry,
-    SerializedMajikContact, SerializedMajikContactV2,
+    MajikContactCard, MajikContactCardV2, SerializedContactPublicKeyEntry, SerializedMajikContact,
+    SerializedMajikContactV2,
 };
 use crate::utils::{array_to_base64, base64_to_bytes, js_len};
 
@@ -46,7 +46,11 @@ fn assert_identity(value: &str, name: &str, max: usize) -> Result<()> {
 }
 
 fn assert_contact_identity(id: &str, fingerprint: &str, context: &str) -> Result<()> {
-    assert_identity(id, &format!("{context} ID"), SecurityLimits::MAX_CONTACT_ID_LENGTH)?;
+    assert_identity(
+        id,
+        &format!("{context} ID"),
+        SecurityLimits::MAX_CONTACT_ID_LENGTH,
+    )?;
     assert_identity(
         fingerprint,
         &format!("{context} fingerprint"),
@@ -100,7 +104,8 @@ fn normalize_key_entries(
                 entry.id
             )));
         }
-        let bytes = decode_canonical_key(&entry.public_key, &format!("{context} key {}", entry.id))?;
+        let bytes =
+            decode_canonical_key(&entry.public_key, &format!("{context} key {}", entry.id))?;
         total_bytes = total_bytes.saturating_add(bytes.len());
         if total_bytes > SecurityLimits::MAX_TOTAL_PUBLIC_KEY_BYTES {
             return Err(fail(format!(
@@ -115,10 +120,11 @@ fn normalize_key_entries(
 }
 
 fn get_bounded_alias(value: &Value, field: &str, context: &str) -> Result<String> {
-    let alias = value
-        .get(field)
-        .and_then(Value::as_str)
-        .ok_or_else(|| fail(format!("{context} compatibility alias {field} must be a string")))?;
+    let alias = value.get(field).and_then(Value::as_str).ok_or_else(|| {
+        fail(format!(
+            "{context} compatibility alias {field} must be a string"
+        ))
+    })?;
     if alias.len() > 4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3) {
         return Err(fail(format!(
             "{context} compatibility alias {field} exceeds the encoded size limit"
@@ -168,10 +174,7 @@ fn build_legacy_entries(
     Ok(entries)
 }
 
-fn alias_for(
-    entries: &[SerializedContactPublicKeyEntry],
-    id: &str,
-) -> String {
+fn alias_for(entries: &[SerializedContactPublicKeyEntry], id: &str) -> String {
     entries
         .iter()
         .find(|entry| entry.id == id)
@@ -250,8 +253,10 @@ pub fn normalize_serialized_majik_contact(value: Value) -> Result<SerializedMaji
     match value.get("schemaVersion") {
         None => migrate_contact_value(value),
         Some(version) if version.as_u64() == Some(2) => {
-            let mut v2: SerializedMajikContactV2 = serde_json::from_value(value.clone())
-                .map_err(|e| MajikContactError::with_cause("V2 serialized contact is malformed", e))?;
+            let mut v2: SerializedMajikContactV2 =
+                serde_json::from_value(value.clone()).map_err(|e| {
+                    MajikContactError::with_cause("V2 serialized contact is malformed", e)
+                })?;
             assert_contact_identity(&v2.id, &v2.fingerprint, "V2 contact")?;
             v2.keys = normalize_key_entries(v2.keys, "V2 contact")?;
             assert_aliases_match(&v2.keys, &value, &CONTACT_ALIASES, "V2 contact")?;
@@ -268,7 +273,9 @@ fn migrate_card_value(value: Value) -> Result<MajikContactCardV2> {
         return Err(fail("V1 contact card must be an object"));
     }
     if value.get("schemaVersion").is_some() {
-        return Err(fail("V1 card migration requires an unversioned contact card"));
+        return Err(fail(
+            "V1 card migration requires an unversioned contact card",
+        ));
     }
 
     let card: MajikContactCard = serde_json::from_value(value)
@@ -307,9 +314,7 @@ fn migrate_card_value(value: Value) -> Result<MajikContactCardV2> {
 }
 
 /// Migrates an unversioned V1 contact card into canonical V2 form.
-pub fn migrate_majik_contact_card_v1_to_v2(
-    card: MajikContactCard,
-) -> Result<MajikContactCardV2> {
+pub fn migrate_majik_contact_card_v1_to_v2(card: MajikContactCard) -> Result<MajikContactCardV2> {
     let value = serde_json::to_value(card)
         .map_err(|e| MajikContactError::with_cause("Failed to encode V1 contact card", e))?;
     migrate_card_value(value)
