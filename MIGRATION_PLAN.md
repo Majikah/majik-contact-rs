@@ -39,13 +39,13 @@ The TypeScript repository is the behavioral and wire-format reference. Rust shou
 - [x] Add tests for unknown IDs, deterministic ordering, duplicate IDs, defensive copies, limits, and legacy adapters.
 
 ### Phase 2 — V2 schemas, V1 migration, and Signature V2 adapter
-- [ ] Add explicit V1/V2 serialized contact and contact-card types.
-- [ ] Emit V2 from all current serialization methods with sorted `keys` and the four required legacy aliases.
-- [ ] Accept V1 and V2 input; reject unsupported versions, duplicate IDs, malformed entries, non-canonical Base64, and alias/key conflicts.
-- [ ] Add idempotent normalize helpers and explicit V1-to-V2 migration helpers for contacts and cards.
-- [ ] Preserve unknown namespaced IDs through parse/serialize and migration.
-- [ ] Add a structural `ContactExpectedSignerV2` projection that requires a non-empty, unique caller-selected set of signer algorithms; never select KEM or wallet keys implicitly.
-- [ ] Add cross-language JSON fixtures and exact wire-shape/round-trip tests.
+- [x] Add explicit V1/V2 serialized contact and contact-card types.
+- [x] Emit V2 from all current serialization methods with sorted `keys` and the four required legacy aliases.
+- [x] Accept V1 and V2 input; reject unsupported versions, duplicate IDs, malformed entries, non-canonical Base64, and alias/key conflicts.
+- [x] Add idempotent normalize helpers and explicit V1-to-V2 migration helpers for contacts and cards.
+- [x] Preserve unknown namespaced IDs through parse/serialize and migration.
+- [x] Add a structural `ContactExpectedSignerV2` projection that requires a non-empty, unique caller-selected set of signer algorithms; never select KEM or wallet keys implicitly.
+- [x] Add cross-language JSON fixtures and exact wire-shape/round-trip tests.
 
 ### Phase 3 — Contact and metadata security hardening
 - [ ] Add the TypeScript resource limits: contact ID 256, fingerprint 512, 64 keys/contact, 1 MiB/key, 4 MiB aggregate key bytes.
