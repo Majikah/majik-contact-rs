@@ -23,7 +23,8 @@ type Result<T> = std::result::Result<T, MajikContactError>;
 /// (`ml_key`, `ml_dsa_public_key_base64`).
 ///
 /// Identity fields are read-only (private with accessors); `meta` is public and mutable, and
-/// the `update_*` / `block` family update `meta.updated_at` and return `&mut Self` for chaining.
+/// Metadata mutators return `Result<&mut Self>` so invalid updates fail atomically. Status mutators
+/// such as `block` return `&mut Self` for chaining.
 ///
 /// ```
 /// use majik_contact::{MajikContact, MajikContactMeta, X25519RawKey};
@@ -31,7 +32,7 @@ type Result<T> = std::result::Result<T, MajikContactError>;
 /// let mut contact = MajikContact::create(
 ///     "user-uuid",
 ///     X25519RawKey::new(vec![1u8; 32]),
-///     "ml-kem-public-key",
+///     "bWw=",
 ///     "fingerprint",
 ///     Some(MajikContactMeta { label: Some("Alice".into()), ..Default::default() }),
 ///     None,
