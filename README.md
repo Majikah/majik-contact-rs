@@ -97,13 +97,13 @@ Contact metadata is deep-cloned and validated at construction, update, and expor
 `update_meta`, `update_label`, and `update_notes` return `Result` and commit changes only after the
 aggregate metadata budget passes. The same checks run again during V2 JSON and card export because
 `meta` remains publicly accessible for compatibility. See [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md)
-for the remaining group and photo hardening phases.
+for the complete Rust 1.0.0 parity roadmap.
 
 ## Crates
 
 `serde` / `serde_json` (wire-compatible JSON), `base64`, `indexmap` (insertion-ordered member set,
-like JS `Set`), `thiserror` (errors with `cause`), `time` (ISO-8601 timestamps), and optional
-`reqwest` (feature `fetch`, on by default) for http(s) group photos.
+like JS `Set`), `thiserror` (errors with `cause`), and `time` (ISO-8601 timestamps). The crate has
+no HTTP client dependency and never fetches remote photo URLs.
 
 ## Porting notes
 
@@ -114,16 +114,18 @@ like JS `Set`), `thiserror` (errors with `cause`), `time` (ISO-8601 timestamps),
   `MAJIK_API_RESPONSE` → `MajikApiResponse`. `SYSTEM_GROUP_IDS`/`SYSTEM_GROUP_NAMES` → `SystemGroupId` enum
   (`as_str()`, `name()`) plus `SYSTEM_GROUP_ID_FAVORITES` / `SYSTEM_GROUP_ID_BLOCKED`.
 - **Sync API.** The TS methods that were `async` only for legacy WebCrypto support
-  (`toJSON`, `toContactCard`, `getAddress`, `fromIdentityJSON`) are plain functions. Only `set_photo` /
-  `normalize_photo_to_base64` are `async` (URL fetching).
+  (`toJSON`, `toContactCard`, `getAddress`, `fromIdentityJSON`) are plain functions. The Rust
+  `set_photo` / `normalize_photo_to_base64` methods remain async for API compatibility, but only
+  normalize caller-supplied local data; remote HTTP(S) URLs are rejected and never fetched.
 - **`TMeta` generic → `MajikContactMeta.extra`.** App-specific metadata fields are kept in a flattened
   JSON map and survive round-trips. `Partial<MajikContactMeta>` is `MajikContactMeta` itself (all fields optional).
 - **Read-only fields** (`id`, `fingerprint`, keys) are private with accessors; `meta` stays public.
 - **Dropped checks.** Runtime `typeof`/`null`/`instanceof` validation and `Object.freeze` are enforced by Rust's types.
   Behavioural validation (non-empty IDs, 64-char names, reserved names, duplicates, …) is unchanged, including
   JS-compatible `trim()` and UTF-16 length counting.
-- **Photos.** `PhotoInput::{Text, Bytes, Blob}` replaces the `unknown` parameter. As in TS, `svg+xml` data-URLs
-  are rejected by the data-URL validator.
+- **Photos.** `PhotoInput::{Text, Bytes, Blob}` replaces the `unknown` parameter. JPEG, PNG, WebP, GIF,
+  AVIF, and BMP are accepted; SVG and other MIME types are rejected. Inputs are bounded to 5 MiB,
+  Base64 is canonicalized, and remote URLs are left to an application-controlled fetch policy.
 
 
 
