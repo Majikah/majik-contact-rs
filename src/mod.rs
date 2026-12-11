@@ -5,6 +5,8 @@
 pub mod constants;
 pub mod contacts;
 pub mod errors;
+pub mod key_id;
+pub mod security_limits;
 pub mod types;
 mod utils;
 
@@ -12,5 +14,7 @@ pub use constants::*;
 pub use contacts::majik_contact::MajikContact;
 pub use contacts::majik_contact_group::MajikContactGroup;
 pub use errors::*;
+pub use key_id::{is_valid_contact_key_id, ContactKeyId, ContactKeyIdentifier};
+pub use security_limits::SecurityLimits;
 pub use types::*;
 pub use utils::{is_system_group_id, normalize_photo_to_base64};
