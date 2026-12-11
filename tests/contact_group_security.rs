@@ -49,7 +49,7 @@ fn initial_and_mutated_memberships_obey_the_ten_thousand_limit() {
     let before = g.list_member_ids();
     assert!(g.add_members(&["overflow"]).is_err());
     assert_eq!(g.list_member_ids(), before);
-    assert!(g.add_member("overflow").is_ok());
+    assert!(g.add_member("overflow").is_err());
     assert!(g.add_member("overflow-2").is_err());
 }
 
