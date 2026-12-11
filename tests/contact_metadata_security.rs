@@ -152,7 +152,6 @@ fn constructor_and_serialization_revalidate_metadata() {
     assert!(contact.to_contact_card().is_err());
 }
 
-
 #[test]
 fn v1_and_v2_json_normalization_rejects_unsafe_metadata() {
     let v2 = json!({
