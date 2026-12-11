@@ -10,9 +10,7 @@ use crate::types::{
     MajikContactGroupData, MajikContactGroupMeta, MajikContactGroupSetOptions,
     PartialMajikContactGroupMeta, PhotoInput, SerializedMajikContactGroup,
 };
-use crate::utils::{
-    js_len, js_trim, normalize_photo_to_base64, now_iso, validate_photo_data_url,
-};
+use crate::utils::{js_len, js_trim, normalize_photo_to_base64, now_iso, validate_photo_data_url};
 
 type Result<T> = std::result::Result<T, MajikContactGroupError>;
 
@@ -584,9 +582,7 @@ impl MajikContactGroup {
         }
         for (index, id) in ids.iter().enumerate() {
             if let Err(error) = Self::assert_contact_id(id) {
-                return Err(err(format!(
-                    "Invalid member ID at index {index}: {error}"
-                )));
+                return Err(err(format!("Invalid member ID at index {index}: {error}")));
             }
         }
         let unique: std::collections::HashSet<&String> = ids.iter().collect();
@@ -628,12 +624,11 @@ impl MajikContactGroup {
         Ok(())
     }
 
-    fn assert_set_operation_others(
-        others: &[&MajikContactGroup],
-        operation: &str,
-    ) -> Result<()> {
+    fn assert_set_operation_others(others: &[&MajikContactGroup], operation: &str) -> Result<()> {
         if others.is_empty() {
-            return Err(err(format!("{operation} requires at least one other group")));
+            return Err(err(format!(
+                "{operation} requires at least one other group"
+            )));
         }
         if others.len() > SecurityLimits::MAX_GROUPS_PER_SET_OPERATION {
             return Err(err(format!(
@@ -663,9 +658,12 @@ impl MajikContactGroup {
         if js_len(&self.meta.created_at) > 128 || js_len(&self.meta.updated_at) > 128 {
             return Err(err("Group timestamps must be bounded strings"));
         }
-        if self.meta.color.as_deref().is_some_and(|value| {
-            js_len(value) > SecurityLimits::MAX_GROUP_COLOR_LENGTH
-        }) {
+        if self
+            .meta
+            .color
+            .as_deref()
+            .is_some_and(|value| js_len(value) > SecurityLimits::MAX_GROUP_COLOR_LENGTH)
+        {
             return Err(err("Group color exceeds the permitted length"));
         }
         if let Some(photo) = self.meta.photo_base64.as_deref() {
