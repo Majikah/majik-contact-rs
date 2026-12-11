@@ -31,9 +31,9 @@ conventional name instead, rename it to `lib.rs` and delete the `path` line.
 
 ## Algorithm-indexed byte-native Contact API
 
-The Rust 1.0.0 parity migration is in progress. The first implementation phase introduces
-algorithm-indexed public keys while retaining the existing fixed-field API as a compatibility
-adapter.
+The Rust 1.0.0 parity migration is in progress. The implementation introduces algorithm-indexed
+public keys, versioned serialization, and bounded metadata and group operations while retaining
+the legacy fixed-field API and V1 wire records as compatibility adapters.
 
 ```rust
 use majik_contact::{
