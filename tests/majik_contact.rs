@@ -572,12 +572,14 @@ mod group {
         g.update_name("  New Name  ")
             .unwrap()
             .update_description("  desc  ")
-            .set_color(Some("  #002968 "));
+            .unwrap()
+            .set_color(Some("  #002968 "))
+            .unwrap();
         assert_eq!(g.meta.name, "New Name");
         assert_eq!(g.meta.description, "desc");
         assert_eq!(g.meta.color.as_deref(), Some("#002968"));
         assert!(g.meta.updated_at > ts);
-        g.clear_color();
+        g.clear_color().unwrap();
         assert_eq!(g.meta.color, None);
         group_err(g.update_name("").map(|_| ()), "Group name");
         group_err(g.update_name("favorites").map(|_| ()), "reserved");
@@ -772,9 +774,9 @@ mod group {
     #[test]
     fn static_merge_options_and_inheritance() {
         let mut a = group("a", "Alpha", &["1"]);
-        a.update_description("desc");
+        a.update_description("desc").unwrap();
         block_on(a.set_photo("aW1hZ2VkYXRh")).unwrap();
-        a.set_color(Some("#fff"));
+        a.set_color(Some("#fff")).unwrap();
         let b = group("b", "Beta", &["2"]);
 
         let m = MajikContactGroup::merge(
@@ -899,8 +901,8 @@ mod group {
             Some(vec!["a".into(), "b".into()]),
         )
         .unwrap();
-        g.set_color(Some("#002968"));
-        let v = serde_json::to_value(g.to_json()).unwrap();
+        g.set_color(Some("#002968")).unwrap();
+        let v = serde_json::to_value(g.to_json().unwrap()).unwrap();
         assert_eq!(v["id"], "eng");
         assert_eq!(v["isSystem"], false);
         assert_eq!(v["memberIds"], serde_json::json!(["a", "b"]));
@@ -909,23 +911,23 @@ mod group {
         assert!(v["meta"]["photoBase64"].is_null());
         assert!(v["meta"]["createdAt"].is_string());
 
-        let back = MajikContactGroup::from_json_str(&g.to_json_string()).unwrap();
+        let back = MajikContactGroup::from_json_str(&g.to_json_string().unwrap()).unwrap();
         assert_eq!(back, g);
     }
 
     #[test]
     fn color_is_omitted_from_json_when_unset() {
-        let v = serde_json::to_value(group("g", "G", &[]).to_json()).unwrap();
+        let v = serde_json::to_value(group("g", "G", &[]).to_json().unwrap()).unwrap();
         assert!(v["meta"].get("color").is_none());
     }
 
     #[test]
     fn from_json_applies_constructor_validation() {
-        let mut s = group("g", "G", &["a"]).to_json();
+        let mut s = group("g", "G", &["a"]).to_json().unwrap();
         s.member_ids = vec!["a".into(), "a".into()];
         group_err(MajikContactGroup::from_json(s), "duplicates");
 
-        let mut s = group("g", "G", &[]).to_json();
+        let mut s = group("g", "G", &[]).to_json().unwrap();
         s.meta.name = "Favorites".into();
         group_err(MajikContactGroup::from_json(s), "reserved");
 
@@ -951,7 +953,7 @@ mod group {
     #[test]
     fn system_group_json_round_trip() {
         let f = MajikContactGroup::create_favorites();
-        let back = MajikContactGroup::from_json(f.to_json()).unwrap();
+        let back = MajikContactGroup::from_json(f.to_json().unwrap()).unwrap();
         assert!(back.is_system() && back.is_favorites());
         assert_eq!(back.meta.name, "Favorites");
     }
