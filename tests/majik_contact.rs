@@ -145,7 +145,10 @@ mod contact {
         let mut c = test_contact(1);
         let before = c.meta.updated_at.clone().unwrap();
         tick();
-        c.update_label("Alice").unwrap().update_notes("Verified").unwrap();
+        c.update_label("Alice")
+            .unwrap()
+            .update_notes("Verified")
+            .unwrap();
         assert_eq!(c.meta.label.as_deref(), Some("Alice"));
         assert_eq!(c.meta.notes.as_deref(), Some("Verified"));
         assert!(c.meta.updated_at.as_deref().unwrap() > before.as_str());
@@ -216,7 +219,10 @@ mod contact {
     #[test]
     fn contact_card_contains_public_identity_only() {
         let mut c = test_contact(1);
-        c.update_label("Alice").unwrap().update_notes("secret note").unwrap();
+        c.update_label("Alice")
+            .unwrap()
+            .update_notes("secret note")
+            .unwrap();
         let card = c.to_contact_card().unwrap();
         assert_eq!(card.schema_version, 2);
         assert_eq!(card.id, c.id());
