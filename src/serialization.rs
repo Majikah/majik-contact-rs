@@ -274,11 +274,9 @@ fn migrate_card_value(value: Value) -> Result<MajikContactCardV2> {
     let card: MajikContactCard = serde_json::from_value(value)
         .map_err(|e| MajikContactError::with_cause("V1 contact card is malformed", e))?;
     assert_contact_identity(&card.id, &card.fingerprint, "V1 contact card")?;
-    assert_identity(
-        &card.label,
-        "V1 contact card label",
-        SecurityLimits::MAX_METADATA_STRING_LENGTH,
-    )?;
+    if js_len(&card.label) > SecurityLimits::MAX_METADATA_STRING_LENGTH {
+        return Err(fail("V1 contact card label must be a bounded string"));
+    }
 
     let fields = vec![
         ("classic:x25519".to_owned(), card.public_key.clone(), true),
@@ -329,11 +327,9 @@ pub fn normalize_majik_contact_card(value: Value) -> Result<MajikContactCardV2> 
             let mut v2: MajikContactCardV2 = serde_json::from_value(value.clone())
                 .map_err(|e| MajikContactError::with_cause("V2 contact card is malformed", e))?;
             assert_contact_identity(&v2.id, &v2.fingerprint, "V2 contact card")?;
-            assert_identity(
-                &v2.label,
-                "V2 contact card label",
-                SecurityLimits::MAX_METADATA_STRING_LENGTH,
-            )?;
+            if js_len(&v2.label) > SecurityLimits::MAX_METADATA_STRING_LENGTH {
+                return Err(fail("V2 contact card label must be a bounded string"));
+            }
             v2.keys = normalize_key_entries(v2.keys, "V2 contact card")?;
             assert_aliases_match(&v2.keys, &value, &CARD_ALIASES, "V2 contact card")?;
             Ok(v2)
