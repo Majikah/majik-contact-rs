@@ -100,14 +100,14 @@ mod contact {
                 label: Some("Bob".into()),
                 ..Default::default()
             }),
-            Some("ed".into()),
-            Some("mldsa".into()),
+            Some(b64(b"ed")),
+            Some(b64(b"mldsa")),
         )
         .unwrap();
         assert_eq!(c.id(), src.id());
         assert_eq!(c.meta.label.as_deref(), Some("Bob"));
-        assert_eq!(c.ed_public_key_base64(), "ed");
-        assert_eq!(c.ml_dsa_public_key_base64(), "mldsa");
+        assert_eq!(c.ed_public_key_base64(), b64(b"ed"));
+        assert_eq!(c.ml_dsa_public_key_base64(), b64(b"mldsa"));
     }
 
     #[test]
@@ -353,7 +353,7 @@ mod contact {
             id: "identity-001".into(),
             user_id: "user-001".into(),
             public_key: b64(&bytes(1, 32)),
-            ml_key: "ml".into(),
+            ml_key: b64(b"ml"),
             phash: "ph".into(),
             label: "Remote User".into(),
             timestamp: "2026-01-05T12:00:00.000Z".into(),
@@ -366,7 +366,7 @@ mod contact {
         let c = MajikContact::from_identity_json(&identity()).unwrap();
         assert_eq!(c.id(), "identity-001");
         assert_eq!(c.fingerprint(), "identity-001");
-        assert_eq!(c.ml_key(), "ml");
+        assert_eq!(c.ml_key(), b64(b"ml"));
         assert_eq!(c.public_key().raw, bytes(1, 32));
         assert_eq!(c.meta.label.as_deref(), Some("Remote User"));
         assert_eq!(
@@ -402,6 +402,21 @@ mod contact {
 
         let mut i = identity();
         i.id = String::new();
+        assert!(MajikContact::from_identity_json(&i).is_err());
+    }
+
+    #[test]
+    fn from_identity_json_rejects_noncanonical_or_oversized_public_key_encoding() {
+        let mut i = identity();
+        i.public_key = "AQI".into();
+        assert!(MajikContact::from_identity_json(&i).is_err());
+
+        let mut i = identity();
+        i.public_key = "AQ ID\\n".into();
+        assert!(MajikContact::from_identity_json(&i).is_err());
+
+        let mut i = identity();
+        i.public_key = "A".repeat(4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3) + 1);
         assert!(MajikContact::from_identity_json(&i).is_err());
     }
 
