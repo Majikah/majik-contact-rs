@@ -331,3 +331,56 @@ impl From<&[u8]> for PhotoInput {
         PhotoInput::Bytes(b.to_vec())
     }
 }
+
+
+/* -------------------------------
+ * Algorithm-indexed Contact V2
+ * ------------------------------- */
+
+/// Raw public-key bytes stored in a live algorithm-indexed contact.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContactPublicKeyEntry {
+    /// Known or future namespaced public-key identifier.
+    pub id: String,
+    /// Owned raw public-key bytes. Getters return detached copies.
+    pub public_key: Vec<u8>,
+}
+
+/// Base64-encoded public-key entry used by JSON and contact-card wire formats.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SerializedContactPublicKeyEntry {
+    /// Known or future namespaced public-key identifier.
+    pub id: String,
+    /// Canonical Base64-encoded public-key bytes.
+    pub public_key: String,
+}
+
+/// Initialization data for the canonical algorithm-indexed contact model.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MajikContactDataV2 {
+    /// Application-level contact identifier.
+    pub id: String,
+    /// Existing cryptographic identity fingerprint.
+    pub fingerprint: String,
+    /// Raw-byte public-key entries.
+    pub keys: Vec<ContactPublicKeyEntry>,
+    /// Optional partial contact metadata.
+    pub meta: Option<MajikContactMeta>,
+    /// Optional cached registration state.
+    pub majikah_registered: Option<bool>,
+}
+
+/// Structural equivalent of Majik Signature V2's expected-signer descriptor.
+///
+/// Contact does not depend on Majik Signature or Majik Key. The caller selects
+/// the signature algorithm IDs and remains responsible for authenticating the
+/// Contact and its key bindings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContactExpectedSignerV2 {
+    /// Contact fingerprint used as the signer identity.
+    pub signer_id: String,
+    /// Selected algorithm-specific public keys, in identifier order.
+    pub keys: Vec<SerializedContactPublicKeyEntry>,
+}
