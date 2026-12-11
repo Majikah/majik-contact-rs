@@ -75,9 +75,10 @@ verification.
 
 ## Versioned serialization and migration
 
-`MajikContact::to_json()` and `to_contact_card()` now emit schemaVersion 2. The algorithm-indexed
-`keys` array is canonical; the historical X25519, ML-KEM-768, Ed25519, and ML-DSA-87 fields remain
-as required compatibility aliases and are validated against the indexed entries.
+`MajikContact::to_json()` and `to_contact_card()` now emit schemaVersion 2 and return `Result`,
+so invalid public metadata is rejected instead of silently serialized. The algorithm-indexed `keys`
+array is canonical; the historical X25519, ML-KEM-768, Ed25519, and ML-DSA-87 fields remain as
+required compatibility aliases and are validated against the indexed entries.
 
 Unversioned V1 JSON and V1 contact cards are accepted through migration helpers:
 
@@ -92,8 +93,11 @@ Migration rejects non-canonical Base64, duplicate or malformed key identifiers, 
 versions, oversized keys, and compatibility aliases that conflict with the canonical `keys` array.
 V2 normalization sorts entries deterministically and preserves unknown but well-formed namespaced IDs.
 
-Metadata, group-operation, and photo-boundary hardening remain tracked in
-[`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md).
+Contact metadata is deep-cloned and validated at construction, update, and export boundaries.
+`update_meta`, `update_label`, and `update_notes` return `Result` and commit changes only after the
+aggregate metadata budget passes. The same checks run again during V2 JSON and card export because
+`meta` remains publicly accessible for compatibility. See [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md)
+for the remaining group and photo hardening phases.
 
 ## Crates
 
