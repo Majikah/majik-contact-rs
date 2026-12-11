@@ -180,13 +180,15 @@ fn serialization_revalidates_publicly_mutable_group_metadata() {
     assert!(g.to_json().is_err());
 }
 
-
 #[test]
 fn photo_handling_rejects_remote_urls_and_unsupported_mime_types() {
     let mut g = group("photo", "Photo", vec![]);
     let before = g.meta.clone();
 
-    for remote in ["https://example.invalid/photo.png", "HTTP://example.invalid/photo.png"] {
+    for remote in [
+        "https://example.invalid/photo.png",
+        "HTTP://example.invalid/photo.png",
+    ] {
         assert!(block_on(g.set_photo(remote)).is_err());
         assert_eq!(g.meta, before);
     }
@@ -213,19 +215,16 @@ fn photo_handling_enforces_decoded_byte_and_encoded_string_limits() {
     let mut g = group("photo-limit", "Photo Limit", vec![]);
     let oversized = vec![7u8; SecurityLimits::MAX_GROUP_PHOTO_BYTES + 1];
     assert!(block_on(g.set_photo(oversized)).is_err());
-    assert!(block_on(g.set_photo("A".repeat(
-        4 * SecurityLimits::MAX_GROUP_PHOTO_BYTES.div_ceil(3) + 1
-    )))
+    assert!(block_on(
+        g.set_photo("A".repeat(4 * SecurityLimits::MAX_GROUP_PHOTO_BYTES.div_ceil(3) + 1))
+    )
     .is_err());
     assert!(!g.has_photo());
 }
 
 #[test]
 fn photo_data_urls_normalize_url_safe_base64_and_mime_case() {
-    let normalized = block_on(normalize_photo_to_base64(
-        "data:IMAGE/PNG;base64,AA-_",
-    ))
-    .unwrap();
+    let normalized = block_on(normalize_photo_to_base64("data:IMAGE/PNG;base64,AA-_")).unwrap();
     assert_eq!(normalized, "data:image/png;base64,AA+/");
 
     let raw = block_on(normalize_photo_to_base64("ab-_cd==")).unwrap();
