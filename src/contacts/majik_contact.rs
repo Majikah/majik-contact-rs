@@ -229,8 +229,7 @@ impl MajikContact {
         Ok(contact)
     }
 
-    /// Preferred convenience factory when constructing a contact programmatically.
-    /// Convenience factory for the canonical algorithm-indexed data model.
+    /// Preferred convenience factory for constructing an algorithm-indexed contact.
     pub fn create_v2(data: MajikContactDataV2) -> Result<Self> {
         Self::new_v2(data)
     }
