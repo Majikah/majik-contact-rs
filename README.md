@@ -29,6 +29,54 @@ Majik Contact provides a structured way to represent identities using public key
 The crate root is `src/mod.rs` via `[lib] path = "src/mod.rs"` in `Cargo.toml`. To use the
 conventional name instead, rename it to `lib.rs` and delete the `path` line.
 
+## Algorithm-indexed byte-native Contact API
+
+The Rust 1.0.0 parity migration is in progress. The first implementation phase introduces
+algorithm-indexed public keys while retaining the existing fixed-field API as a compatibility
+adapter.
+
+```rust
+use majik_contact::{
+    ContactKeyId, ContactPublicKeyEntry, MajikContact, MajikContactDataV2,
+};
+
+let contact = MajikContact::new_v2(MajikContactDataV2 {
+    id: "alice".into(),
+    fingerprint: "authenticated-contact-fingerprint".into(),
+    keys: vec![
+        ContactPublicKeyEntry {
+            id: ContactKeyId::ED25519.into(),
+            public_key: ed25519_public_key_bytes,
+        },
+        ContactPublicKeyEntry {
+            id: ContactKeyId::ML_DSA_87.into(),
+            public_key: ml_dsa_public_key_bytes,
+        },
+    ],
+    ..Default::default()
+})?;
+
+let ed25519 = contact.get_public_key(ContactKeyId::ED25519)?;
+let signer = contact.to_expected_signer_v2(&[
+    ContactKeyId::ED25519,
+    ContactKeyId::ML_DSA_87,
+])?;
+# Ok::<(), majik_contact::MajikContactError>(())
+```
+
+The key store uses deterministic identifier ordering and owns its byte buffers. Key getters return
+detached copies; JSON/Base64 conversion is explicit through `get_public_key_base64()` and
+`get_public_keys_base64()`. Future, well-formed namespaced identifiers are preserved.
+
+`to_expected_signer_v2()` includes only the algorithms explicitly selected by the caller. It does
+not infer signer keys, include KEM keys, authenticate a contact, or establish trust in a fingerprint.
+Applications must authenticate the source of a Contact and its key binding before using it for
+verification.
+
+This phase does not yet switch the existing `to_json()` and `to_contact_card()` methods to V2
+wire output. V1/V2 serialization, migration helpers, complete metadata/group hardening, and photo
+network-boundary changes are tracked in [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md).
+
 ## Crates
 
 `serde` / `serde_json` (wire-compatible JSON), `base64`, `indexmap` (insertion-ordered member set,
