@@ -787,8 +787,24 @@ impl MajikContact {
     /// Majikah-registered; `restricted` maps to `blocked`.
     pub fn from_identity_json(identity: &MajikMessageIdentityJSON) -> Result<Self> {
         const FAIL: &str = "Failed to create MajikContact from MajikMessageIdentityJSON";
+        let max_encoded_length = 4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3);
+        if identity.public_key.is_empty() || identity.public_key.len() > max_encoded_length {
+            return Err(MajikContactError::with_cause(
+                FAIL,
+                MajikContactError::new("Identity X25519 key exceeds the encoded size limit"),
+            ));
+        }
         let raw = base64_to_bytes(&identity.public_key)
             .map_err(|e| MajikContactError::with_cause(FAIL, e))?;
+        if raw.is_empty()
+            || raw.len() > SecurityLimits::MAX_PUBLIC_KEY_BYTES
+            || array_to_base64(&raw) != identity.public_key
+        {
+            return Err(MajikContactError::with_cause(
+                FAIL,
+                MajikContactError::new("Identity X25519 key must be non-empty canonical Base64"),
+            ));
+        }
         Self::new(MajikContactData {
             id: identity.id.clone(),
             public_key: X25519RawKey { raw },
