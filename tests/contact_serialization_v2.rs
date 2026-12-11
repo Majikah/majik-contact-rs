@@ -115,10 +115,8 @@ fn v2_normalization_rejects_duplicate_ids_alias_conflicts_and_unsupported_versio
         .to_string()
         .contains("duplicate"));
 
-    let mut value = serde_json::to_value(
-        migrate_majik_contact_v1_to_v2(legacy_contact()).unwrap()
-    )
-    .unwrap();
+    let mut value =
+        serde_json::to_value(migrate_majik_contact_v1_to_v2(legacy_contact()).unwrap()).unwrap();
     value["publicKeyBase64"] = serde_json::json!(b64(&[99]));
     assert!(normalize_serialized_majik_contact(value)
         .unwrap_err()
