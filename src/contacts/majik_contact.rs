@@ -6,7 +6,7 @@ use crate::errors::MajikContactError;
 use crate::key_id::{is_valid_contact_key_id, ContactKeyId};
 use crate::security_limits::SecurityLimits;
 use crate::types::{
-    ContactExpectedSignerV2, ContactPublicKeyEntry, MajikContactCard, MajikContactData,
+    ContactExpectedSignerV2, ContactPublicKeyEntry, MajikContactData,
     MajikContactDataV2, MajikContactMeta, MajikKeyAddress, MajikMessageIdentityJSON,
     MajikContactCardV2, SerializedContactPublicKeyEntry, SerializedMajikContactV2,
     X25519RawKey,
