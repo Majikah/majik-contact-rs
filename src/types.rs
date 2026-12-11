@@ -332,7 +332,6 @@ impl From<&[u8]> for PhotoInput {
     }
 }
 
-
 /* -------------------------------
  * Algorithm-indexed Contact V2
  * ------------------------------- */
