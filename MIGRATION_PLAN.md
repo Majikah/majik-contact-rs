@@ -29,14 +29,14 @@ The TypeScript repository is the behavioral and wire-format reference. Rust shou
 - [x] Record the contract decisions, security gaps, and implementation phases in this file.
 
 ### Phase 1 — Algorithm-indexed, byte-native contact model
-- [ ] Add the complete local `ContactKeyId` namespace from TypeScript, including classic, PQ KEM, PQ signatures, hash-based signatures, Falcon/FN-DSA, LMS, and Web3 IDs.
-- [ ] Validate namespaced IDs while allowing unknown future IDs that satisfy the namespace grammar.
-- [ ] Add V2 key-entry and initialization types.
-- [ ] Replace fixed-field runtime key storage with a canonical ordered map of raw bytes.
-- [ ] Add defensive-copy getters, deterministic key listing, `has/set/remove` operations, and explicit Base64 helpers.
-- [ ] Retain the legacy constructor/factory/accessors as compatibility adapters.
-- [ ] Enforce contact ID, fingerprint, key-count, individual-key, and aggregate-key limits.
-- [ ] Add tests for unknown IDs, deterministic ordering, duplicate IDs, defensive copies, limits, and legacy adapters.
+- [x] Add the complete local `ContactKeyId` namespace from TypeScript, including classic, PQ KEM, PQ signatures, hash-based signatures, Falcon/FN-DSA, LMS, and Web3 IDs.
+- [x] Validate namespaced IDs while allowing unknown future IDs that satisfy the namespace grammar.
+- [x] Add V2 key-entry and initialization types.
+- [x] Replace fixed-field runtime key storage with a canonical ordered map of raw bytes.
+- [x] Add defensive-copy getters, deterministic key listing, `has/set/remove` operations, and explicit Base64 helpers.
+- [x] Retain the legacy constructor/factory/accessors as compatibility adapters.
+- [x] Enforce contact ID, fingerprint, key-count, individual-key, and aggregate-key limits.
+- [x] Add tests for unknown IDs, deterministic ordering, duplicate IDs, defensive copies, limits, and legacy adapters.
 
 ### Phase 2 — V2 schemas, V1 migration, and Signature V2 adapter
 - [ ] Add explicit V1/V2 serialized contact and contact-card types.
