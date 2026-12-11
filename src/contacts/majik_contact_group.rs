@@ -24,7 +24,8 @@ fn err(msg: impl Into<String>) -> MajikContactGroupError {
 /// Blocked) whose names are locked. Membership is an insertion-ordered set, so each contact ID
 /// occurs at most once and [`list_member_ids`](Self::list_member_ids) is stable.
 ///
-/// Mutators return `&mut Self` or `Result<&mut Self>` when validating input. Static [`merge`](Self::merge) /
+/// Mutators return `&mut Self` or `Result<&mut Self>` when validating input. Static
+/// [`merge`](Self::merge) /
 /// [`intersect`](Self::intersect) create a **new** group; [`merge_with`](Self::merge_with) /
 /// [`intersect_with`](Self::intersect_with) mutate the current one.
 ///
@@ -195,7 +196,7 @@ impl MajikContactGroup {
 
     /// Normalizes `input` into a base64 data URL and stores it as the group photo.
     ///
-    /// Async because `http(s)` URLs are fetched (with the default `fetch` feature).
+    /// Async for API compatibility; remote URLs are rejected and never fetched automatically.
     pub async fn set_photo(&mut self, input: impl Into<PhotoInput>) -> Result<&mut Self> {
         self.meta.photo_base64 = Some(normalize_photo_to_base64(input).await?);
         self.update_timestamp();
