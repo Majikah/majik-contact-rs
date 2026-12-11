@@ -1,7 +1,7 @@
 //! Stable namespaced public-key identifiers shared with Majik Key.
- //!
- //! This module intentionally contains identifiers only. Storing an identifier
- //! does not imply that Contact implements or validates the named algorithm.
+//!
+//! This module intentionally contains identifiers only. Storing an identifier
+//! does not imply that Contact implements or validates the named algorithm.
 
 /// Namespaced identifiers used by the TypeScript Contact 1.0.0 contract.
 pub struct ContactKeyId;
