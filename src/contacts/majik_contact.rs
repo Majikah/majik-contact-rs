@@ -665,7 +665,8 @@ impl MajikContact {
             keys: self.get_public_keys_base64(),
             meta: Some(self.meta.clone()),
             majikah_registered: self.majikah_registered,
-            public_key_base64: self.get_public_key_base64(ContactKeyId::X25519)
+            public_key_base64: self
+                .get_public_key_base64(ContactKeyId::X25519)
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
@@ -695,12 +696,13 @@ impl MajikContact {
     pub fn from_json(serialized: serde_json::Value) -> Result<Self> {
         const FAIL: &str = "Failed to deserialize MajikContact";
         let has_explicit_version = serialized.get("schemaVersion").is_some();
-        let normalized = normalize_serialized_majik_contact(serialized)
-            .map_err(|e| if has_explicit_version {
+        let normalized = normalize_serialized_majik_contact(serialized).map_err(|e| {
+            if has_explicit_version {
                 e
             } else {
                 MajikContactError::with_cause(FAIL, e)
-            })?;
+            }
+        })?;
 
         let keys = normalized
             .keys
