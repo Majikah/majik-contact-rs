@@ -53,7 +53,10 @@ fn metadata_enforces_per_string_array_depth_and_aggregate_string_limits() {
 
     let too_many_items = meta_with_extra(
         "array",
-        Value::Array(vec![json!(0); SecurityLimits::MAX_METADATA_ARRAY_LENGTH + 1]),
+        Value::Array(vec![
+            json!(0);
+            SecurityLimits::MAX_METADATA_ARRAY_LENGTH + 1
+        ]),
     );
     assert!(validate_contact_metadata(&too_many_items)
         .unwrap_err()
