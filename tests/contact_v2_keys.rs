@@ -64,9 +64,9 @@ fn v2_constructor_stores_keys_in_deterministic_identifier_order() {
     assert_eq!(
         ids,
         vec![
-            ContactKeyId::ML_DSA_87,
             ContactKeyId::X25519,
-            "future:algorithm-v9"
+            "future:algorithm-v9",
+            ContactKeyId::ML_DSA_87
         ]
     );
     assert_eq!(
