@@ -412,7 +412,7 @@ mod contact {
         assert!(MajikContact::from_identity_json(&i).is_err());
 
         let mut i = identity();
-        i.public_key = "AQ ID\\n".into();
+        i.public_key = format!("AQ ID{}", '\\n');
         assert!(MajikContact::from_identity_json(&i).is_err());
 
         let mut i = identity();
@@ -424,7 +424,7 @@ mod contact {
     fn identity_json_serde_uses_snake_case() {
         let v = serde_json::to_value(identity()).unwrap();
         assert_eq!(v["user_id"], "user-001");
-        assert_eq!(v["ml_key"], "ml");
+        assert_eq!(v["ml_key"], b64(b"ml"));
         let back: MajikMessageIdentityJSON = serde_json::from_value(v).unwrap();
         assert_eq!(back, identity());
     }
