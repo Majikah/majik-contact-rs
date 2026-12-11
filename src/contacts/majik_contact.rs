@@ -85,6 +85,19 @@ impl MajikContact {
         Self::assert_public_key(&data.public_key)?;
         Self::assert_ml_key(&data.ml_key)?;
         Self::assert_fingerprint(&data.fingerprint)?;
+        for encoded in [
+            data.ed_public_key_base64.as_deref(),
+            data.ml_dsa_public_key_base64.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if encoded.len() > 4 * SecurityLimits::MAX_PUBLIC_KEY_BYTES.div_ceil(3) {
+                return Err(MajikContactError::new(
+                    "Optional public key exceeds the Base64 size limit",
+                ));
+            }
+        }
 
         let now = now_iso();
         let mut meta = MajikContactMeta {
