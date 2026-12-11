@@ -37,7 +37,7 @@ type Result<T> = std::result::Result<T, MajikContactError>;
 ///     None,
 ///     None,
 /// )?;
-/// contact.update_label("Alice (Lead Engineer)").block();
+/// contact.update_label("Alice (Lead Engineer)")?.block();
 /// assert!(contact.is_blocked());
 /// # Ok::<(), majik_contact::MajikContactError>(())
 /// ```
