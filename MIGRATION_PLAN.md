@@ -102,6 +102,17 @@ This plan records the migration of the Rust port to the stable Contact 1.0.0 dat
 - [ ] Create/push the `v1.0.0` tag only after the release PR is merged and verified.
 - [ ] Verify the published crates.io artifact and docs.rs page after publication.
 
+## Phase 8 — Rust-native parsing and memory hardening
+
+- [x] Add a duplicate-key rejecting JSON visitor for raw byte input, including escaped-equivalent keys and nested objects.
+- [x] Enforce raw JSON document limits before Serde allocates contact, contact-card, and group (16 MiB each) values.
+- [x] Add strict byte/string entrypoints for contacts, contact cards, and groups while retaining the existing Value-based APIs.
+- [x] Remove temporary full-metadata serialization/deserialization from metadata validation and defensive copying.
+- [x] Reject custom metadata keys that collide with standard flattened metadata fields.
+- [x] Forbid unsafe code at the crate root.
+- [x] Assert that public contact, group, and metadata models remain Send + Sync.
+- [x] Confirm the Rust-native hardening PR passes stable Rust and Rust 1.88 CI, docs, package dry-run, and dependency audit.
+
 ## Release notes
 
 - The TypeScript package version is the compatibility reference; the Rust crate is its idiomatic Rust port, not a source-compatible API.

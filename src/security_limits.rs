@@ -10,6 +10,11 @@ impl SecurityLimits {
     pub const MAX_PUBLIC_KEY_BYTES: usize = 1_048_576;
     pub const MAX_TOTAL_PUBLIC_KEY_BYTES: usize = 4_194_304;
 
+    // Rust byte-entrypoint caps are applied before JSON parsing/allocation.
+    pub const MAX_CONTACT_JSON_BYTES: usize = 16 * 1_024 * 1_024;
+    pub const MAX_CONTACT_CARD_JSON_BYTES: usize = 16 * 1_024 * 1_024;
+    pub const MAX_GROUP_JSON_BYTES: usize = 16 * 1_024 * 1_024;
+
     pub const MAX_METADATA_DEPTH: usize = 8;
     pub const MAX_METADATA_PROPERTIES: usize = 1_024;
     pub const MAX_METADATA_NODES: usize = 4_096;

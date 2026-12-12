@@ -18,7 +18,7 @@ It represents an identity using an application ID, fingerprint, metadata, and an
 - **Versioned wire formats:** V2 contact and contact-card output, with automatic reading and explicit migration of legacy unversioned V1 records.
 - **Deterministic output:** keys are sorted by identifier, and normalized records are stable and idempotent.
 - **Compatibility adapters:** the legacy fixed-field constructor, V1 types, accessors, and serialized aliases remain available during the compatibility window.
-- **Bounded untrusted input:** identity fields, keys, metadata, group membership, group descriptions, and photos have enforced limits.
+- **Bounded untrusted input:** raw JSON entrypoints enforce document-size caps and reject duplicate object keys before constructing parsed values; identity fields, keys, metadata, groups, and photos have additional limits.
 - **Atomic group operations:** batch membership and set operations validate the full result before changing state.
 - **No implicit network access:** group photo URLs are rejected; the application owns any remote retrieval policy.
 
@@ -175,9 +175,9 @@ Remote photo retrieval, redirects, and network egress are the application's resp
 
 ## Security and resource limits
 
-The crate enforces limits for contact IDs, fingerprints, key counts and sizes, metadata traversal, group membership, group set-operation fan-in, group text fields, and photo payloads. Photos are restricted to JPEG, PNG, WebP, GIF, AVIF, and BMP; SVG and other active or unsupported formats are rejected.
+The crate enforces limits for raw contact/card/group JSON documents (16 MiB/16 MiB/16 MiB), contact IDs, fingerprints, key counts and sizes, metadata traversal, group membership, group set-operation fan-in, group text fields, and photo payloads. Photos are restricted to JPEG, PNG, WebP, GIF, AVIF, and BMP; SVG and other active or unsupported formats are rejected.
 
-These are input/resource controls, not cryptographic guarantees. The crate stores public information and does not provide private-key zeroization, identity authentication, secure storage, or output escaping. Applications must bound the raw request body before parsing JSON into `serde_json::Value`, authenticate contact provenance, apply algorithm-specific validation in the crypto layer, and safely render metadata.
+These are input/resource controls, not cryptographic guarantees. The crate stores public information and does not provide private-key zeroization, identity authentication, secure storage, or output escaping. For untrusted data, use the strict byte/string parser entrypoints; the `serde_json::Value` APIs remain available for already-parsed inputs but cannot detect duplicate keys lost by an upstream parser. Applications must still authenticate contact provenance, apply algorithm-specific validation in the crypto layer, and safely render metadata.
 
 Read [SECURITY.md](./SECURITY.md) for the complete limits and integration responsibilities.
 
@@ -188,7 +188,9 @@ This is a Rust port, not a source-compatible TypeScript wrapper:
 - Method and field names use Rust `snake_case`.
 - Operations that can fail validation return `Result`; callers should handle errors rather than assuming mutation or serialization always succeeds.
 - Rust key values are owned `Vec<u8>` buffers. Key getters return owned copies.
-- `MajikContact::from_json` accepts a `serde_json::Value`; use `serde_json` to parse the input text.
+- `MajikContact::from_json` accepts a `serde_json::Value`. For untrusted input, prefer `from_json_slice(&[u8])` or `from_json_str(&str)`; both enforce the 16 MiB contact document cap and reject duplicate object keys before parsing.
+- `normalize_serialized_majik_contact_slice` and `normalize_majik_contact_card_slice` provide the same strict boundary for wire values. `MajikContactGroup::from_json_slice` and `from_json_str` enforce a 16 MiB cap.
+- Value-based APIs cannot detect duplicate keys already collapsed by an upstream JSON parser.
 - Photo normalization and group photo mutation remain async; photo URLs are rejected and are never fetched automatically.
 - The crate has no runtime dependency on Majik Key or Majik Signature. Its expected-signer type is structural.
 

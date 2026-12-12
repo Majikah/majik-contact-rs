@@ -20,6 +20,9 @@ The following limits are enforced by the 1.0.0 model and parsing/mutation bounda
 
 | Input | Limit |
 | --- | ---: |
+| Raw contact JSON document | 16 MiB |
+| Raw contact-card JSON document | 16 MiB |
+| Raw contact-group JSON document | 16 MiB |
 | Contact ID | 256 characters |
 | Fingerprint | 512 characters |
 | Public keys per contact | 64 |
@@ -43,10 +46,14 @@ These are generic resource limits. The crate intentionally does not impose algor
 ## Input validation
 
 - Namespaced key IDs are ASCII, bounded, and syntax-checked. Unknown but well-formed identifiers are retained for forward compatibility.
-- Duplicate IDs, empty key byte arrays, malformed Base64, non-canonical Base64 at wire boundaries, oversized encoded input, unsupported schema versions, and conflicting V2 compatibility aliases are rejected.
+- Duplicate JSON object keys are rejected by the raw byte/string parser at every nesting level; documents are size-checked before Serde parsing.
+- Duplicate key IDs, empty key byte arrays, malformed Base64, non-canonical Base64 at wire boundaries, oversized encoded input, unsupported schema versions, and conflicting V2 compatibility aliases are rejected.
 - Metadata is restricted to JSON-compatible values and checked against aggregate depth, node, property, array, and string budgets.
 - Metadata keys named `__proto__`, `prototype`, and `constructor` are rejected.
 - Publicly mutable contact/group metadata is revalidated before serialization.
+- Rust metadata validation traverses typed fields directly and clones only after all budgets pass; it does not serialize the full metadata tree merely to validate it.
+- Extension keys that collide with standard flattened metadata fields (`label`, `notes`, `blocked`, `createdAt`, `updatedAt`) are rejected.
+- The Rust crate forbids unsafe code.
 - Group batch and set operations validate the complete proposed state before applying it, so failed operations do not partially mutate membership.
 - Supplied public-key byte buffers are copied into the owned model, and getters return detached copies; no caller-owned mutable buffer is retained as internal state.
 
@@ -58,7 +65,7 @@ The library never fetches remote photo URLs. Callers that need remote images mus
 
 ## Important integration responsibilities
 
-1. **Bound the raw document before parsing.** The normalizers accept `serde_json::Value`; by the time they are called, the input JSON has already been allocated and parsed. Enforce an HTTP/message/file size limit before parsing untrusted JSON.
+1. **Use the strict byte entrypoints for untrusted JSON.** Prefer `MajikContact::from_json_slice`, `MajikContact::from_json_str`, `normalize_serialized_majik_contact_slice`, `normalize_majik_contact_card_slice`, and `MajikContactGroup::from_json_slice`. They enforce contact/card/group (16 MiB) document caps before parsing and reject duplicate object keys. Value-based APIs remain useful for already-parsed values, but cannot recover duplicate keys discarded by the caller's parser.
 2. **Authenticate identities and key bindings.** A contact ID or fingerprint is caller-supplied data. Do not treat it as proof of identity.
 3. **Validate keys in the crypto layer.** The crate validates non-empty byte buffers and generic size limits, not algorithm-specific public-key encodings or mathematical validity.
 4. **Choose signer keys explicitly.** `to_expected_signer_v2` includes only the algorithm IDs selected by the caller. Authenticate the contact before using the projection.
@@ -68,7 +75,7 @@ The library never fetches remote photo URLs. Callers that need remote images mus
 
 ## Dependencies and network behavior
 
-The crate has no HTTP client dependency and does not perform network requests. Runtime dependencies are used for Base64, ordered collections, serialization, error types, and timestamp generation. Dependency advisories are checked in CI with `cargo audit`.
+The crate forbids unsafe Rust, has no HTTP client dependency, and does not perform network requests. Runtime dependencies are used for Base64, ordered collections, serialization, error types, and timestamp generation. Dependency advisories are checked in CI with `cargo audit`.
 
 The `time` dependency requirement is `0.3.47` or newer, which includes the fix for [RUSTSEC-2026-0009](https://rustsec.org/advisories/RUSTSEC-2026-0009.html). The crate declares Rust 1.88 as its MSRV to match the maintained dependency line.
 

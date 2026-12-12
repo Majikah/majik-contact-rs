@@ -6,6 +6,7 @@ use indexmap::IndexSet;
 use crate::constants::SystemGroupId;
 use crate::errors::MajikContactGroupError;
 use crate::security_limits::SecurityLimits;
+use crate::strict_json;
 use crate::types::{
     MajikContactGroupData, MajikContactGroupMeta, MajikContactGroupSetOptions,
     PartialMajikContactGroupMeta, PhotoInput, SerializedMajikContactGroup,
@@ -122,12 +123,19 @@ impl MajikContactGroup {
     }
 
     fn create_system(id: SystemGroupId) -> Self {
-        Self::new(MajikContactGroupData {
+        Self {
             id: id.as_str().to_owned(),
-            is_system: Some(true),
-            ..Default::default()
-        })
-        .expect("system group construction is infallible")
+            is_system: true,
+            meta: MajikContactGroupMeta {
+                name: id.name().to_owned(),
+                description: String::new(),
+                photo_base64: None,
+                created_at: now_iso(),
+                updated_at: now_iso(),
+                color: None,
+            },
+            member_ids: IndexSet::new(),
+        }
     }
 
     /* ---------------- Accessors ---------------- */
@@ -494,10 +502,34 @@ impl MajikContactGroup {
         })
     }
 
-    /// Parses a JSON string and reconstructs the group.
+    /// Parses an untrusted JSON string through the bounded strict parser.
+    ///
+    /// Documents over 16 MiB and duplicate object keys at any depth are rejected
+    /// before the group value is constructed.
     pub fn from_json_str(json: &str) -> Result<Self> {
-        let serialized: SerializedMajikContactGroup = serde_json::from_str(json)
-            .map_err(|e| MajikContactGroupError::with_cause("Invalid serialized group data", e))?;
+        Self::from_json_slice(json.as_bytes())
+    }
+
+    /// Parses a group from a bounded JSON byte slice.
+    pub fn from_json_slice(json: &[u8]) -> Result<Self> {
+        if json.len() > SecurityLimits::MAX_GROUP_JSON_BYTES {
+            return Err(err(format!(
+                "Contact-group JSON document exceeds the {}-byte limit",
+                SecurityLimits::MAX_GROUP_JSON_BYTES
+            )));
+        }
+        let value = strict_json::from_slice(json).map_err(|error| {
+            let message = if error.to_string().contains("duplicate JSON object key") {
+                format!("Invalid serialized group JSON: {error}")
+            } else {
+                "Invalid serialized group data".to_owned()
+            };
+            MajikContactGroupError::with_cause(message, error)
+        })?;
+        let serialized: SerializedMajikContactGroup =
+            serde_json::from_value(value).map_err(|error| {
+                MajikContactGroupError::with_cause("Invalid serialized group data", error)
+            })?;
         Self::from_json(serialized)
     }
 
