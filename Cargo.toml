@@ -1,13 +1,25 @@
 [package]
 name = "majik-contact"
-version = "0.2.0"
+version = "1.0.0"
 edition = "2021"
-rust-version = "1.80"
-description = "A cryptographically secure contact and identity model for Majikah: public keys, post-quantum (ML-KEM, ML-DSA) key material, and privacy-preserving metadata."
+rust-version = "1.88"
+description = "A versioned, algorithm-indexed contact and public-identity data model with V1 migration and bounded input validation."
 license = "Apache-2.0"
 authors = ["Zelijah"]
-repository = "https://github.com/Majikah/majik-contact"
-keywords = ["majikah", "contact", "post-quantum", "identity", "pqc"]
+repository = "https://github.com/Majikah/majik-contact-rs"
+documentation = "https://docs.rs/majik-contact"
+readme = "README.md"
+keywords = ["majikah", "contact", "identity", "post-quantum", "cryptography"]
+categories = ["cryptography", "data-structures", "encoding"]
+include = [
+    "src/**",
+    "README.md",
+    "CHANGELOG.md",
+    "MIGRATION_GUIDE.md",
+    "SECURITY.md",
+    "MIGRATION_PLAN.md",
+    "LICENSE",
+]
 
 [lib]
 name = "majik_contact"
@@ -20,7 +32,10 @@ indexmap = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-time = { version = "0.3", default-features = false, features = ["std"] }
+time = { version = "0.3.47", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 base64 = "0.23.1"
+
+[package.metadata.docs.rs]
+all-features = true

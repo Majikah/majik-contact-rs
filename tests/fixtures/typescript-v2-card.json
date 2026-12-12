@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "id": "contact-card-001",
+  "fingerprint": "fingerprint-card-001",
+  "label": "Alice",
+  "keys": [
+    { "id": "classic:ed25519", "publicKey": "ZWQ=" },
+    { "id": "classic:x25519", "publicKey": "AQID" },
+    { "id": "pq:ml-dsa-87", "publicKey": "bWxkc2E=" },
+    { "id": "pq:ml-kem-768", "publicKey": "a2Vt" }
+  ],
+  "publicKey": "AQID",
+  "mlKey": "a2Vt",
+  "edPublicKeyBase64": "ZWQ=",
+  "mlDsaPublicKeyBase64": "bWxkc2E="
+}

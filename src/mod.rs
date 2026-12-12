@@ -1,6 +1,27 @@
-//! `majik-contact`: a cryptographically secure contact and identity model for Majikah.
+//! # Majik Contact
 //!
-//! Crate root, the Rust counterpart of `index.ts` (wired up via `[lib] path` in `Cargo.toml`).
+//! A versioned Rust contact and public-identity data model aligned with the
+//! `@majikah/majik-contact` 1.0.0 wire contract.
+//!
+//! The canonical V2 model stores algorithm-indexed public keys as owned bytes,
+//! validates untrusted contact and group data against bounded resource limits,
+//! and continues to read legacy unversioned V1 contact and contact-card records.
+//!
+//! # Security model
+//!
+//! This crate stores public identity data. It does not generate keys, perform
+//! cryptographic operations, authenticate contact sources, or establish trust
+//! in a fingerprint or key binding. Applications must perform those checks in
+//! their own cryptographic and trust layers. See the repository's
+//! `SECURITY.md` for limits and integration responsibilities.
+//!
+//! # Modules
+//!
+//! - [`contacts`] — contact and contact-group models.
+//! - [`key_id`] — stable namespaced public-key identifiers.
+//! - [`serialization`] — V1/V2 parsing, normalization, and migration.
+//! - [`security`] and [`security_limits`] — bounded metadata validation.
+//! - [`types`] — public data types and wire schemas.
 
 pub mod constants;
 pub mod contacts;

@@ -279,3 +279,88 @@ fn legacy_constructor_treats_empty_optional_aliases_as_absent() {
     assert!(!contact.has_public_key(ContactKeyId::ED25519).unwrap());
     assert!(!contact.has_public_key(ContactKeyId::ML_DSA_87).unwrap());
 }
+
+#[test]
+fn every_declared_key_identifier_matches_the_typescript_registry_and_is_unique() {
+    let identifiers = [
+        ContactKeyId::X25519,
+        ContactKeyId::ED25519,
+        ContactKeyId::ML_KEM_512,
+        ContactKeyId::ML_KEM_768,
+        ContactKeyId::ML_KEM_1024,
+        ContactKeyId::HQC_128,
+        ContactKeyId::HQC_192,
+        ContactKeyId::HQC_256,
+        ContactKeyId::ML_DSA_44,
+        ContactKeyId::ML_DSA_65,
+        ContactKeyId::ML_DSA_87,
+        ContactKeyId::SLH_DSA_SHA2_128S,
+        ContactKeyId::SLH_DSA_SHA2_128F,
+        ContactKeyId::SLH_DSA_SHA2_192S,
+        ContactKeyId::SLH_DSA_SHA2_192F,
+        ContactKeyId::SLH_DSA_SHA2_256S,
+        ContactKeyId::SLH_DSA_SHA2_256F,
+        ContactKeyId::SLH_DSA_SHAKE_128S,
+        ContactKeyId::SLH_DSA_SHAKE_128F,
+        ContactKeyId::SLH_DSA_SHAKE_192S,
+        ContactKeyId::SLH_DSA_SHAKE_192F,
+        ContactKeyId::SLH_DSA_SHAKE_256S,
+        ContactKeyId::SLH_DSA_SHAKE_256F,
+        ContactKeyId::FALCON_512,
+        ContactKeyId::FALCON_1024,
+        ContactKeyId::FN_DSA_512,
+        ContactKeyId::FN_DSA_1024,
+        ContactKeyId::LMS,
+        ContactKeyId::BTC,
+        ContactKeyId::ETH,
+        ContactKeyId::SOL,
+    ];
+
+    let expected = [
+        "classic:x25519",
+        "classic:ed25519",
+        "pq:ml-kem-512",
+        "pq:ml-kem-768",
+        "pq:ml-kem-1024",
+        "pq:hqc-128",
+        "pq:hqc-192",
+        "pq:hqc-256",
+        "pq:ml-dsa-44",
+        "pq:ml-dsa-65",
+        "pq:ml-dsa-87",
+        "pq:slh-dsa-sha2-128s",
+        "pq:slh-dsa-sha2-128f",
+        "pq:slh-dsa-sha2-192s",
+        "pq:slh-dsa-sha2-192f",
+        "pq:slh-dsa-sha2-256s",
+        "pq:slh-dsa-sha2-256f",
+        "pq:slh-dsa-shake-128s",
+        "pq:slh-dsa-shake-128f",
+        "pq:slh-dsa-shake-192s",
+        "pq:slh-dsa-shake-192f",
+        "pq:slh-dsa-shake-256s",
+        "pq:slh-dsa-shake-256f",
+        "pq:falcon-512",
+        "pq:falcon-1024",
+        "pq:fn-dsa-512",
+        "pq:fn-dsa-1024",
+        "pq:lms",
+        "web3:btc",
+        "web3:eth",
+        "web3:sol",
+    ];
+
+    assert_eq!(identifiers, expected);
+
+    let mut unique = identifiers.to_vec();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), identifiers.len(), "key IDs must be unique");
+
+    for id in identifiers {
+        assert!(
+            is_valid_contact_key_id(id),
+            "declared key ID {id} must satisfy the namespace grammar"
+        );
+    }
+}
