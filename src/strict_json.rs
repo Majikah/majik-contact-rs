@@ -143,7 +143,7 @@ mod tests {
     fn duplicate_keys_are_rejected_at_every_object_depth() {
         assert!(from_slice(br#"{"id":"first","id":"second"}"#).is_err());
         assert!(from_slice(br#"{"meta":{"label":"first","label":"second"}}"#).is_err());
-        assert!(from_slice(br#"{"id":"safe","meta":{"id":"one","\\u0069d":"two"}}"#).is_err());
+        assert!(from_slice(br#"{"id":"safe","meta":{"id":"one","\u0069d":"two"}}"#).is_err());
     }
 
     #[test]
