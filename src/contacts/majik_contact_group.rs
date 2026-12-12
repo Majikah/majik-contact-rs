@@ -123,7 +123,6 @@ impl MajikContactGroup {
     }
 
     fn create_system(id: SystemGroupId) -> Self {
-        let timestamp = now_iso();
         Self {
             id: id.as_str().to_owned(),
             is_system: true,
@@ -131,8 +130,8 @@ impl MajikContactGroup {
                 name: id.name().to_owned(),
                 description: String::new(),
                 photo_base64: None,
-                created_at: timestamp.clone(),
-                updated_at: timestamp,
+                created_at: now_iso(),
+                updated_at: now_iso(),
                 color: None,
             },
             member_ids: IndexSet::new(),

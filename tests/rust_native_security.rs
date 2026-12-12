@@ -110,3 +110,30 @@ fn parsed_contact_and_group_models_are_send_and_sync() {
     assert_send_sync::<MajikContactMeta>();
     assert_send_sync::<MajikContactGroupMeta>();
 }
+
+#[test]
+fn strict_contact_parser_accepts_canonical_v1_and_v2_payloads() {
+    let v1 = br#"{
+        "id": "legacy-contact",
+        "fingerprint": "legacy-fingerprint",
+        "publicKeyBase64": "AQID",
+        "mlKey": "BAUG"
+    }"#;
+    let contact = MajikContact::from_json_slice(v1).unwrap();
+    assert_eq!(contact.id(), "legacy-contact");
+    assert_eq!(contact.to_json().unwrap().schema_version, 2);
+
+    let v2 = br#"{
+        "schemaVersion": 2,
+        "id": "modern-contact",
+        "fingerprint": "modern-fingerprint",
+        "keys": [],
+        "publicKeyBase64": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    }"#;
+    let card_source = normalize_serialized_majik_contact_slice(v2).unwrap();
+    assert_eq!(card_source.schema_version, 2);
+    assert_eq!(card_source.id, "modern-contact");
+}

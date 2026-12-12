@@ -334,7 +334,6 @@ pub fn migrate_majik_contact_card_v1_to_v2(card: MajikContactCard) -> Result<Maj
 }
 
 /// Validates and normalizes either an unversioned V1 or schemaVersion 2 card.
-/// Validates and normalizes either an unversioned V1 or schemaVersion 2 card.
 pub fn normalize_majik_contact_card(value: Value) -> Result<MajikContactCardV2> {
     if !value.is_object() {
         return Err(fail("Contact card must be an object"));
