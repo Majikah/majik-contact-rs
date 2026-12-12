@@ -32,8 +32,8 @@ pub mod errors;
 pub mod key_id;
 pub mod security;
 pub mod security_limits;
-mod strict_json;
 pub mod serialization;
+mod strict_json;
 pub mod types;
 mod utils;
 

@@ -272,10 +272,26 @@ pub fn normalize_serialized_majik_contact(value: Value) -> Result<SerializedMaji
     }
     v2.keys = normalize_key_entries(v2.keys, "V2 contact")?;
     let aliases = [
-        (CONTACT_ALIASES[0].0, CONTACT_ALIASES[0].1, v2.public_key_base64.as_str()),
-        (CONTACT_ALIASES[1].0, CONTACT_ALIASES[1].1, v2.ml_key.as_str()),
-        (CONTACT_ALIASES[2].0, CONTACT_ALIASES[2].1, v2.ed_public_key_base64.as_str()),
-        (CONTACT_ALIASES[3].0, CONTACT_ALIASES[3].1, v2.ml_dsa_public_key_base64.as_str()),
+        (
+            CONTACT_ALIASES[0].0,
+            CONTACT_ALIASES[0].1,
+            v2.public_key_base64.as_str(),
+        ),
+        (
+            CONTACT_ALIASES[1].0,
+            CONTACT_ALIASES[1].1,
+            v2.ml_key.as_str(),
+        ),
+        (
+            CONTACT_ALIASES[2].0,
+            CONTACT_ALIASES[2].1,
+            v2.ed_public_key_base64.as_str(),
+        ),
+        (
+            CONTACT_ALIASES[3].0,
+            CONTACT_ALIASES[3].1,
+            v2.ml_dsa_public_key_base64.as_str(),
+        ),
     ];
     assert_aliases_match(&v2.keys, &aliases, "V2 contact")?;
     Ok(v2)
@@ -365,8 +381,16 @@ pub fn normalize_majik_contact_card(value: Value) -> Result<MajikContactCardV2> 
     let aliases = [
         (CARD_ALIASES[0].0, CARD_ALIASES[0].1, v2.public_key.as_str()),
         (CARD_ALIASES[1].0, CARD_ALIASES[1].1, v2.ml_key.as_str()),
-        (CARD_ALIASES[2].0, CARD_ALIASES[2].1, v2.ed_public_key_base64.as_str()),
-        (CARD_ALIASES[3].0, CARD_ALIASES[3].1, v2.ml_dsa_public_key_base64.as_str()),
+        (
+            CARD_ALIASES[2].0,
+            CARD_ALIASES[2].1,
+            v2.ed_public_key_base64.as_str(),
+        ),
+        (
+            CARD_ALIASES[3].0,
+            CARD_ALIASES[3].1,
+            v2.ml_dsa_public_key_base64.as_str(),
+        ),
     ];
     assert_aliases_match(&v2.keys, &aliases, "V2 contact card")?;
     Ok(v2)
@@ -384,14 +408,8 @@ fn parse_bounded_json_slice(input: &[u8], max_bytes: usize, context: &str) -> Re
 }
 
 /// Parses, size-checks, and normalizes a contact from untrusted JSON bytes.
-pub fn normalize_serialized_majik_contact_slice(
-    input: &[u8],
-) -> Result<SerializedMajikContactV2> {
-    let value = parse_bounded_json_slice(
-        input,
-        SecurityLimits::MAX_CONTACT_JSON_BYTES,
-        "contact",
-    )?;
+pub fn normalize_serialized_majik_contact_slice(input: &[u8]) -> Result<SerializedMajikContactV2> {
+    let value = parse_bounded_json_slice(input, SecurityLimits::MAX_CONTACT_JSON_BYTES, "contact")?;
     normalize_serialized_majik_contact(value)
 }
 

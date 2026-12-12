@@ -66,9 +66,7 @@ fn validate_string(value: &str, budget: &mut MetadataBudget) -> Result<()> {
 fn validate_value(value: &Value, depth: usize, budget: &mut MetadataBudget) -> Result<()> {
     add_node(budget)?;
     if depth > SecurityLimits::MAX_METADATA_DEPTH {
-        return Err(fail(
-            "Contact metadata exceeds maximum nesting depth",
-        ));
+        return Err(fail("Contact metadata exceeds maximum nesting depth"));
     }
 
     match value {
@@ -85,9 +83,7 @@ fn validate_value(value: &Value, depth: usize, budget: &mut MetadataBudget) -> R
         Value::String(value) => validate_string(value, budget),
         Value::Array(values) => {
             if values.len() > SecurityLimits::MAX_METADATA_ARRAY_LENGTH {
-                return Err(fail(
-                    "Contact metadata array exceeds the item limit",
-                ));
+                return Err(fail("Contact metadata array exceeds the item limit"));
             }
             for value in values {
                 validate_value(value, depth + 1, budget)?;
@@ -98,9 +94,7 @@ fn validate_value(value: &Value, depth: usize, budget: &mut MetadataBudget) -> R
             add_properties(properties.len(), budget)?;
             for (key, value) in properties {
                 if FORBIDDEN_METADATA_KEYS.contains(&key.as_str()) {
-                    return Err(fail(
-                        "Contact metadata contains a forbidden property name",
-                    ));
+                    return Err(fail("Contact metadata contains a forbidden property name"));
                 }
                 validate_value(value, depth + 1, budget)?;
             }
@@ -109,10 +103,7 @@ fn validate_value(value: &Value, depth: usize, budget: &mut MetadataBudget) -> R
     }
 }
 
-fn validate_optional_string(
-    value: Option<&str>,
-    budget: &mut MetadataBudget,
-) -> Result<()> {
+fn validate_optional_string(value: Option<&str>, budget: &mut MetadataBudget) -> Result<()> {
     if let Some(value) = value {
         add_properties(1, budget)?;
         add_node(budget)?;
@@ -141,9 +132,7 @@ pub fn validate_contact_metadata(meta: &MajikContactMeta) -> Result<()> {
     add_properties(meta.extra.len(), &mut budget)?;
     for (key, value) in &meta.extra {
         if FORBIDDEN_METADATA_KEYS.contains(&key.as_str()) {
-            return Err(fail(
-                "Contact metadata contains a forbidden property name",
-            ));
+            return Err(fail("Contact metadata contains a forbidden property name"));
         }
         if STANDARD_METADATA_KEYS.contains(&key.as_str()) {
             return Err(fail(
