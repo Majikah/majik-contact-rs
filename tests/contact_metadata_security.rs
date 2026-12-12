@@ -188,3 +188,18 @@ fn v1_and_v2_json_normalization_rejects_unsafe_metadata() {
     v1["meta"] = json!({"label": "Legacy"});
     assert!(normalize_serialized_majik_contact(v1).is_ok());
 }
+
+
+#[test]
+fn metadata_rejects_extension_keys_that_collide_with_flattened_fields() {
+    for reserved in ["label", "notes", "blocked", "createdAt", "updatedAt"] {
+        let meta = meta_with_extra(reserved, json!("ambiguous"));
+        assert!(
+            validate_contact_metadata(&meta)
+                .unwrap_err()
+                .to_string()
+                .contains("collides"),
+            "extension key {reserved} must not shadow a standard field"
+        );
+    }
+}

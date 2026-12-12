@@ -1,0 +1,112 @@
+//! Rust-native parser and ownership/security contract tests.
+
+use majik_contact::*;
+
+#[test]
+fn contact_byte_entrypoint_rejects_duplicate_root_and_nested_keys() {
+    let duplicate_root = br#"{
+        "schemaVersion": 2,
+        "schemaVersion": 2,
+        "id": "alice",
+        "fingerprint": "fingerprint",
+        "keys": [],
+        "publicKeyBase64": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    }"#;
+    let error = MajikContact::from_json_slice(duplicate_root).unwrap_err();
+    assert!(error.to_string().contains("duplicate JSON object key"));
+
+    let duplicate_nested = br#"{
+        "schemaVersion": 2,
+        "id": "alice",
+        "fingerprint": "fingerprint",
+        "keys": [],
+        "meta": { "profile": { "role": "user", "role": "admin" } },
+        "publicKeyBase64": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    }"#;
+    assert!(MajikContact::from_json_slice(duplicate_nested).is_err());
+}
+
+#[test]
+fn contact_card_and_group_byte_entrypoints_reject_duplicate_keys() {
+    let card = br#"{
+        "schemaVersion": 2,
+        "schemaVersion": 2,
+        "id": "card",
+        "label": "Alice",
+        "fingerprint": "fingerprint",
+        "keys": [],
+        "publicKey": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    }"#;
+    assert!(normalize_majik_contact_card_slice(card)
+        .unwrap_err()
+        .to_string()
+        .contains("duplicate JSON object key"));
+
+    let group = br#"{
+        "id": "engineering",
+        "id": "attacker-controlled",
+        "isSystem": false,
+        "meta": { "name": "Engineering" },
+        "memberIds": []
+    }"#;
+    assert!(MajikContactGroup::from_json_slice(group)
+        .unwrap_err()
+        .to_string()
+        .contains("duplicate JSON object key"));
+}
+
+#[test]
+fn contact_string_entrypoint_uses_the_same_strict_parser() {
+    let json = r#"{
+        "schemaVersion": 2,
+        "schemaVersion": 2,
+        "id": "alice",
+        "fingerprint": "fingerprint",
+        "keys": [],
+        "publicKeyBase64": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    }"#;
+    assert!(MajikContact::from_json_str(json).is_err());
+}
+
+#[test]
+fn strict_parsers_reject_oversized_documents_before_json_syntax_errors() {
+    let contact = vec![b' '; SecurityLimits::MAX_CONTACT_JSON_BYTES + 1];
+    assert!(MajikContact::from_json_slice(&contact)
+        .unwrap_err()
+        .to_string()
+        .contains("document exceeds"));
+
+    let card = vec![b' '; SecurityLimits::MAX_CONTACT_CARD_JSON_BYTES + 1];
+    assert!(normalize_majik_contact_card_slice(&card)
+        .unwrap_err()
+        .to_string()
+        .contains("document exceeds"));
+
+    let group = vec![b' '; SecurityLimits::MAX_GROUP_JSON_BYTES + 1];
+    assert!(MajikContactGroup::from_json_slice(&group)
+        .unwrap_err()
+        .to_string()
+        .contains("document exceeds"));
+}
+
+#[test]
+fn parsed_contact_and_group_models_are_send_and_sync() {
+    fn assert_send_sync<T: Send + Sync>() {}
+
+    assert_send_sync::<MajikContact>();
+    assert_send_sync::<MajikContactGroup>();
+    assert_send_sync::<MajikContactMeta>();
+    assert_send_sync::<MajikContactGroupMeta>();
+}
