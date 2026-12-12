@@ -209,11 +209,29 @@ This is a Rust port, not a source-compatible TypeScript wrapper:
 - [Majik Signature](https://github.com/Majikah/majik-signature)
 - [Majik Contact — Rust](https://github.com/Majikah/majik-contact-rs)
 
-## License and maintainer
 
-Licensed under [Apache-2.0](./LICENSE).
+## Contributing
 
-Developed by **Josef Elijah Fabian (Zelijah)** for [Majikah Solutions OPC](https://majikah.solutions/about).
+Issues and contributions are welcome. See the repository's issue tracker and pull-request history for the active migration work.
 
-- GitHub: [jedlsf](https://github.com/jedlsf)
-- Contact: [business@thezelijah.world](mailto:business@thezelijah.world)
+## License
+
+[Apache-2.0](LICENSE) — free for personal and commercial use.
+
+---
+
+## Author
+
+Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https://majikah.solutions/about)
+
+**Developer**: [Josef Elijah Fabian](https://github.com/jedlsf)
+**GitHub**: [https://github.com/Majikah](https://github.com/Majikah)
+**Project Repository**: [https://github.com/Majikah/majik-contact-rs](https://github.com/Majikah/majik-contact-rs)
+
+---
+
+## Contact
+
+- **Business Email**: [business@majikah.solutions](mailto:business@majikah.solutions)
+- **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
+- **Majikah Ecosystem**: [https://majikah.solutions](https://majikah.solutions)
