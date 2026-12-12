@@ -53,18 +53,32 @@ fn decode_png_rgba(png_bytes: &[u8]) -> (Vec<u8>, usize, usize) {
 
     let rgba = match info.color_type {
         png::ColorType::Rgba => source.to_vec(),
-        png::ColorType::Rgb => source
-            .chunks_exact(3)
-            .flat_map(|pixel| [pixel[0], pixel[1], pixel[2], 255])
-            .collect(),
+        png::ColorType::Rgb => {
+            assert_eq!(
+                source.len(),
+                pixel_count * 3,
+                "RGB PNG buffer must contain three channels per pixel"
+            );
+            source
+                .chunks(3)
+                .flat_map(|pixel| [pixel[0], pixel[1], pixel[2], 255])
+                .collect()
+        },
         png::ColorType::Grayscale => source
             .iter()
             .flat_map(|value| [*value, *value, *value, 255])
             .collect(),
-        png::ColorType::GrayscaleAlpha => source
-            .chunks_exact(2)
-            .flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]])
-            .collect(),
+        png::ColorType::GrayscaleAlpha => {
+            assert_eq!(
+                source.len(),
+                pixel_count * 2,
+                "grayscale-alpha PNG buffer must contain two channels per pixel"
+            );
+            source
+                .chunks(2)
+                .flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]])
+                .collect()
+        },
         png::ColorType::Indexed => {
             panic!("PNG palette should be expanded before RGBA conversion")
         }
