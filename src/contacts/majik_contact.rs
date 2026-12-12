@@ -120,7 +120,9 @@ impl MajikContact {
         // The legacy fixed fields are serialized Base64 boundaries. Decode them strictly
         // before constructing the canonical raw-byte map; never silently drop malformed keys.
         let ml_key_bytes = Self::decode_legacy_public_key(ContactKeyId::ML_KEM_768, &data.ml_key)?
-            .ok_or_else(|| MajikContactError::new("Required legacy ML-KEM public key is missing"))?;
+            .ok_or_else(|| {
+                MajikContactError::new("Required legacy ML-KEM public key is missing")
+            })?;
         let ed_key_bytes = data
             .ed_public_key_base64
             .as_deref()

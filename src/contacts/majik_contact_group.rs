@@ -524,8 +524,8 @@ impl MajikContactGroup {
                 error,
             )
         })?;
-        let serialized: SerializedMajikContactGroup = serde_json::from_value(value)
-            .map_err(|error| {
+        let serialized: SerializedMajikContactGroup =
+            serde_json::from_value(value).map_err(|error| {
                 MajikContactGroupError::with_cause("Invalid serialized group data", error)
             })?;
         Self::from_json(serialized)
