@@ -25,9 +25,7 @@ const MAJIK_BYTES_HASH_LENGTH: usize = 64;
 /// Decode a PNG into RGBA bytes, matching the pixel layout consumed by MajikBytes.
 fn decode_png_rgba(png_bytes: &[u8]) -> (Vec<u8>, usize, usize) {
     let mut decoder = png::Decoder::new(Cursor::new(png_bytes));
-    decoder.set_transformations(
-        png::Transformations::EXPAND | png::Transformations::STRIP_16,
-    );
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
 
     let mut reader = decoder
         .read_info()
@@ -125,9 +123,7 @@ fn decode_majikbytes_png(png_bytes: &[u8]) -> Vec<u8> {
 
         let is_sentinel = (1..width).all(|pixel| {
             let pixel_start = row_start + pixel * 4;
-            rgba[pixel_start] == 0
-                && rgba[pixel_start + 1] == 0
-                && rgba[pixel_start + 2] == 0
+            rgba[pixel_start] == 0 && rgba[pixel_start + 1] == 0 && rgba[pixel_start + 2] == 0
         });
 
         if is_sentinel {
@@ -139,7 +135,10 @@ fn decode_majikbytes_png(png_bytes: &[u8]) -> Vec<u8> {
     let (sentinel_row, original_length) =
         sentinel.expect("MajikBytes sentinel row must be present");
     let hash_row = sentinel_row + 1;
-    assert!(hash_row < height, "MajikBytes hash row must follow its sentinel");
+    assert!(
+        hash_row < height,
+        "MajikBytes hash row must follow its sentinel"
+    );
 
     let data_capacity = sentinel_row
         .checked_mul(width)
@@ -188,7 +187,10 @@ fn sample_contact_card_png_follows_the_typescript_import_pipeline() {
     let invite = std::str::from_utf8(&invite_bytes)
         .expect("MajikBytes contact invite must be valid UTF-8")
         .trim();
-    assert!(!invite.is_empty(), "contact invite string must not be empty");
+    assert!(
+        !invite.is_empty(),
+        "contact invite string must not be empty"
+    );
 
     // The TypeScript contact manager stores a gzip-compressed JSON card as Base64.
     let compressed = STANDARD
@@ -206,7 +208,10 @@ fn sample_contact_card_png_follows_the_typescript_import_pipeline() {
         .take(decompressed_limit)
         .read_to_end(&mut card_json)
         .expect("contact invite gzip stream must decompress");
-    assert!(!card_json.is_empty(), "decompressed card JSON must not be empty");
+    assert!(
+        !card_json.is_empty(),
+        "decompressed card JSON must not be empty"
+    );
     assert!(
         card_json.len() <= SecurityLimits::MAX_CONTACT_CARD_JSON_BYTES,
         "decompressed contact card must stay within the strict parser limit"
