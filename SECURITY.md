@@ -20,8 +20,8 @@ The following limits are enforced by the 1.0.0 model and parsing/mutation bounda
 
 | Input | Limit |
 | --- | ---: |
-| Raw contact JSON document | 8 MiB |
-| Raw contact-card JSON document | 8 MiB |
+| Raw contact JSON document | 16 MiB |
+| Raw contact-card JSON document | 16 MiB |
 | Raw contact-group JSON document | 16 MiB |
 | Contact ID | 256 characters |
 | Fingerprint | 512 characters |
@@ -65,7 +65,7 @@ The library never fetches remote photo URLs. Callers that need remote images mus
 
 ## Important integration responsibilities
 
-1. **Use the strict byte entrypoints for untrusted JSON.** Prefer `MajikContact::from_json_slice`, `MajikContact::from_json_str`, `normalize_serialized_majik_contact_slice`, `normalize_majik_contact_card_slice`, and `MajikContactGroup::from_json_slice`. They enforce contact/card (8 MiB) or group (16 MiB) document caps before parsing and reject duplicate object keys. Value-based APIs remain useful for already-parsed values, but cannot recover duplicate keys discarded by the caller's parser.
+1. **Use the strict byte entrypoints for untrusted JSON.** Prefer `MajikContact::from_json_slice`, `MajikContact::from_json_str`, `normalize_serialized_majik_contact_slice`, `normalize_majik_contact_card_slice`, and `MajikContactGroup::from_json_slice`. They enforce contact/card/group (16 MiB) document caps before parsing and reject duplicate object keys. Value-based APIs remain useful for already-parsed values, but cannot recover duplicate keys discarded by the caller's parser.
 2. **Authenticate identities and key bindings.** A contact ID or fingerprint is caller-supplied data. Do not treat it as proof of identity.
 3. **Validate keys in the crypto layer.** The crate validates non-empty byte buffers and generic size limits, not algorithm-specific public-key encodings or mathematical validity.
 4. **Choose signer keys explicitly.** `to_expected_signer_v2` includes only the algorithm IDs selected by the caller. Authenticate the contact before using the projection.

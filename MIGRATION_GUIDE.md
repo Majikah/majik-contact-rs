@@ -17,7 +17,7 @@ For untrusted JSON, prefer the byte/string parsing methods:
 - `normalize_majik_contact_card_slice` for contact cards.
 - `MajikContactGroup::from_json_slice` / `from_json_str` for groups.
 
-These methods reject duplicate object keys at every nesting level and enforce an input document limit before parsing: 8 MiB for contacts and cards, and 16 MiB for groups. The existing `serde_json::Value` methods remain available for callers that have already parsed their data, but cannot identify duplicate keys that the upstream parser has already collapsed.
+These methods reject duplicate object keys at every nesting level and enforce an input document limit before parsing: 16 MiB for contacts, cards, and groups. The existing `serde_json::Value` methods remain available for callers that have already parsed their data, but cannot identify duplicate keys that the upstream parser has already collapsed.
 
 Rust metadata also rejects extension-map keys that collide with its standard flattened fields (`label`, `notes`, `blocked`, `createdAt`, and `updatedAt`) because such entries cannot round-trip unambiguously.
 

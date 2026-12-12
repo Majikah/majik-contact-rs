@@ -105,7 +105,7 @@ This plan records the migration of the Rust port to the stable Contact 1.0.0 dat
 ## Phase 8 — Rust-native parsing and memory hardening
 
 - [x] Add a duplicate-key rejecting JSON visitor for raw byte input, including escaped-equivalent keys and nested objects.
-- [x] Enforce raw JSON document limits before Serde allocates contact (8 MiB), contact-card (8 MiB), and group (16 MiB) values.
+- [x] Enforce raw JSON document limits before Serde allocates contact, contact-card, and group (16 MiB each) values.
 - [x] Add strict byte/string entrypoints for contacts, contact cards, and groups while retaining the existing Value-based APIs.
 - [x] Remove temporary full-metadata serialization/deserialization from metadata validation and defensive copying.
 - [x] Reject custom metadata keys that collide with standard flattened metadata fields.

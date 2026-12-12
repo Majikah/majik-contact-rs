@@ -175,7 +175,7 @@ Remote photo retrieval, redirects, and network egress are the application's resp
 
 ## Security and resource limits
 
-The crate enforces limits for raw contact/card/group JSON documents (8 MiB/8 MiB/16 MiB), contact IDs, fingerprints, key counts and sizes, metadata traversal, group membership, group set-operation fan-in, group text fields, and photo payloads. Photos are restricted to JPEG, PNG, WebP, GIF, AVIF, and BMP; SVG and other active or unsupported formats are rejected.
+The crate enforces limits for raw contact/card/group JSON documents (16 MiB/16 MiB/16 MiB), contact IDs, fingerprints, key counts and sizes, metadata traversal, group membership, group set-operation fan-in, group text fields, and photo payloads. Photos are restricted to JPEG, PNG, WebP, GIF, AVIF, and BMP; SVG and other active or unsupported formats are rejected.
 
 These are input/resource controls, not cryptographic guarantees. The crate stores public information and does not provide private-key zeroization, identity authentication, secure storage, or output escaping. For untrusted data, use the strict byte/string parser entrypoints; the `serde_json::Value` APIs remain available for already-parsed inputs but cannot detect duplicate keys lost by an upstream parser. Applications must still authenticate contact provenance, apply algorithm-specific validation in the crypto layer, and safely render metadata.
 
@@ -188,7 +188,7 @@ This is a Rust port, not a source-compatible TypeScript wrapper:
 - Method and field names use Rust `snake_case`.
 - Operations that can fail validation return `Result`; callers should handle errors rather than assuming mutation or serialization always succeeds.
 - Rust key values are owned `Vec<u8>` buffers. Key getters return owned copies.
-- `MajikContact::from_json` accepts a `serde_json::Value`. For untrusted input, prefer `from_json_slice(&[u8])` or `from_json_str(&str)`; both enforce the 8 MiB contact document cap and reject duplicate object keys before parsing.
+- `MajikContact::from_json` accepts a `serde_json::Value`. For untrusted input, prefer `from_json_slice(&[u8])` or `from_json_str(&str)`; both enforce the 16 MiB contact document cap and reject duplicate object keys before parsing.
 - `normalize_serialized_majik_contact_slice` and `normalize_majik_contact_card_slice` provide the same strict boundary for wire values. `MajikContactGroup::from_json_slice` and `from_json_str` enforce a 16 MiB cap.
 - Value-based APIs cannot detect duplicate keys already collapsed by an upstream JSON parser.
 - Photo normalization and group photo mutation remain async; photo URLs are rejected and are never fetched automatically.
