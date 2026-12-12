@@ -63,7 +63,7 @@ fn decode_png_rgba(png_bytes: &[u8]) -> (Vec<u8>, usize, usize) {
                 .chunks(3)
                 .flat_map(|pixel| [pixel[0], pixel[1], pixel[2], 255])
                 .collect()
-        },
+        }
         png::ColorType::Grayscale => source
             .iter()
             .flat_map(|value| [*value, *value, *value, 255])
@@ -78,7 +78,7 @@ fn decode_png_rgba(png_bytes: &[u8]) -> (Vec<u8>, usize, usize) {
                 .chunks(2)
                 .flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]])
                 .collect()
-        },
+        }
         png::ColorType::Indexed => {
             panic!("PNG palette should be expanded before RGBA conversion")
         }
