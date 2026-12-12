@@ -138,7 +138,6 @@ fn strict_contact_parser_accepts_canonical_v1_and_v2_payloads() {
     assert_eq!(card_source.id, "modern-contact");
 }
 
-
 #[test]
 fn maximum_aggregate_key_contact_and_card_round_trip_with_strict_document_caps() {
     let key_bytes = vec![0x5a; SecurityLimits::MAX_PUBLIC_KEY_BYTES];
