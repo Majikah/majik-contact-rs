@@ -519,10 +519,12 @@ impl MajikContactGroup {
             )));
         }
         let value = strict_json::from_slice(json).map_err(|error| {
-            MajikContactGroupError::with_cause(
-                format!("Invalid serialized group JSON: {error}"),
-                error,
-            )
+            let message = if error.to_string().contains("duplicate JSON object key") {
+                format!("Invalid serialized group JSON: {error}")
+            } else {
+                "Invalid serialized group data".to_owned()
+            };
+            MajikContactGroupError::with_cause(message, error)
         })?;
         let serialized: SerializedMajikContactGroup =
             serde_json::from_value(value).map_err(|error| {
