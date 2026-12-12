@@ -30,7 +30,10 @@ fn decode_png_rgba(png_bytes: &[u8]) -> (Vec<u8>, usize, usize) {
     let mut reader = decoder
         .read_info()
         .expect("sample contact-card PNG header must be readable");
-    let mut decoded = vec![0; reader.output_buffer_size()];
+    let output_buffer_size = reader
+        .output_buffer_size()
+        .expect("PNG output buffer size must be computable");
+    let mut decoded = vec![0; output_buffer_size];
     let info = reader
         .next_frame(&mut decoded)
         .expect("sample contact-card PNG pixels must be decodable");
