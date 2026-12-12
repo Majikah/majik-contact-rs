@@ -1,9 +1,8 @@
 //! Defensive validation for untrusted contact metadata.
 //!
-//! Rust values cannot contain JavaScript accessors, proxies, undefined values,
-//! or cyclic serde_json::Value graphs, but they can still be oversized or
-//! carry prototype-pollution property names in JSON objects. This module
-//! mirrors the TypeScript aggregate budgets and validates at every boundary.
+//! Typed metadata is traversed directly: validation does not first serialize the
+//! entire structure into another JSON tree. This keeps validation bounded before
+//! the defensive clone is made and avoids temporary whole-document allocations.
 
 use serde_json::Value;
 
@@ -15,6 +14,7 @@ use crate::utils::js_len;
 type Result<T> = std::result::Result<T, MajikContactError>;
 
 const FORBIDDEN_METADATA_KEYS: [&str; 3] = ["__proto__", "prototype", "constructor"];
+const STANDARD_METADATA_KEYS: [&str; 5] = ["label", "notes", "blocked", "createdAt", "updatedAt"];
 
 #[derive(Default)]
 struct MetadataBudget {
@@ -27,22 +27,48 @@ fn fail(message: impl Into<String>) -> MajikContactError {
     MajikContactError::new(message)
 }
 
-fn validate_value(
-    value: &Value,
-    path: &str,
-    depth: usize,
-    budget: &mut MetadataBudget,
-) -> Result<()> {
+fn add_node(budget: &mut MetadataBudget) -> Result<()> {
     budget.nodes = budget.nodes.saturating_add(1);
     if budget.nodes > SecurityLimits::MAX_METADATA_NODES {
         return Err(fail(
             "Contact metadata exceeds the aggregate value-count limit",
         ));
     }
+    Ok(())
+}
+
+fn add_properties(count: usize, budget: &mut MetadataBudget) -> Result<()> {
+    budget.properties = budget.properties.saturating_add(count);
+    if budget.properties > SecurityLimits::MAX_METADATA_PROPERTIES {
+        return Err(fail(
+            "Contact metadata exceeds the aggregate property-count limit",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_string(value: &str, budget: &mut MetadataBudget) -> Result<()> {
+    let length = js_len(value);
+    if length > SecurityLimits::MAX_METADATA_STRING_LENGTH {
+        return Err(fail(
+            "Contact metadata string exceeds the per-value size limit",
+        ));
+    }
+    budget.string_length = budget.string_length.saturating_add(length);
+    if budget.string_length > SecurityLimits::MAX_METADATA_TOTAL_STRING_LENGTH {
+        return Err(fail(
+            "Contact metadata exceeds the aggregate string-size limit",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_value(value: &Value, depth: usize, budget: &mut MetadataBudget) -> Result<()> {
+    add_node(budget)?;
     if depth > SecurityLimits::MAX_METADATA_DEPTH {
-        return Err(fail(format!(
-            "Contact metadata exceeds maximum nesting depth at {path}"
-        )));
+        return Err(fail(
+            "Contact metadata exceeds maximum nesting depth",
+        ));
     }
 
     match value {
@@ -51,82 +77,90 @@ fn validate_value(
             if number.as_f64().is_some_and(|value| value.is_finite()) {
                 Ok(())
             } else {
-                Err(fail(format!(
-                    "Contact metadata at {path} must contain finite JSON numbers only"
-                )))
+                Err(fail(
+                    "Contact metadata must contain finite JSON numbers only",
+                ))
             }
         }
-        Value::String(value) => {
-            let length = js_len(value);
-            if length > SecurityLimits::MAX_METADATA_STRING_LENGTH {
-                return Err(fail(format!(
-                    "Contact metadata string at {path} exceeds the per-value size limit"
-                )));
-            }
-            budget.string_length = budget.string_length.saturating_add(length);
-            if budget.string_length > SecurityLimits::MAX_METADATA_TOTAL_STRING_LENGTH {
-                return Err(fail(
-                    "Contact metadata exceeds the aggregate string-size limit",
-                ));
-            }
-            Ok(())
-        }
+        Value::String(value) => validate_string(value, budget),
         Value::Array(values) => {
             if values.len() > SecurityLimits::MAX_METADATA_ARRAY_LENGTH {
-                return Err(fail(format!(
-                    "Contact metadata array at {path} exceeds the item limit"
-                )));
+                return Err(fail(
+                    "Contact metadata array exceeds the item limit",
+                ));
             }
-            for (index, value) in values.iter().enumerate() {
-                validate_value(value, &format!("{path}[{index}]"), depth + 1, budget)?;
+            for value in values {
+                validate_value(value, depth + 1, budget)?;
             }
             Ok(())
         }
         Value::Object(properties) => {
-            budget.properties = budget.properties.saturating_add(properties.len());
-            if budget.properties > SecurityLimits::MAX_METADATA_PROPERTIES {
-                return Err(fail(
-                    "Contact metadata exceeds the aggregate property-count limit",
-                ));
-            }
+            add_properties(properties.len(), budget)?;
             for (key, value) in properties {
                 if FORBIDDEN_METADATA_KEYS.contains(&key.as_str()) {
-                    return Err(fail(format!(
-                        "Contact metadata contains a forbidden property name at {path}.{key}"
-                    )));
+                    return Err(fail(
+                        "Contact metadata contains a forbidden property name",
+                    ));
                 }
-                validate_value(value, &format!("{path}.{key}"), depth + 1, budget)?;
+                validate_value(value, depth + 1, budget)?;
             }
             Ok(())
         }
     }
 }
 
-/// Validates all standard and custom metadata fields without mutating the input.
-///
-/// The entire metadata object shares one budget, including standard fields
-/// (label, notes, timestamps) and every nested custom value in extra.
-pub fn validate_contact_metadata(meta: &MajikContactMeta) -> Result<()> {
-    let value = serde_json::to_value(meta).map_err(|error| {
-        MajikContactError::with_cause("Contact metadata is not serializable", error)
-    })?;
-    if !value.is_object() {
-        return Err(fail("Contact metadata must be an object"));
+fn validate_optional_string(
+    value: Option<&str>,
+    budget: &mut MetadataBudget,
+) -> Result<()> {
+    if let Some(value) = value {
+        add_properties(1, budget)?;
+        add_node(budget)?;
+        validate_string(value, budget)?;
     }
-
-    validate_value(&value, "meta", 0, &mut MetadataBudget::default())
+    Ok(())
 }
 
-/// Deep-clones and validates a metadata structure before it is stored.
+/// Validates all standard and custom metadata fields without mutating or cloning the input.
 ///
-/// The returned value is detached from the caller's input. In Rust this is
-/// naturally achieved by serializing to an owned JSON value and deserializing
-/// it back into the typed model after validation.
+/// The root metadata object, each present standard field, and every nested custom
+/// JSON value share the same node, property, depth, and aggregate string budgets.
+pub fn validate_contact_metadata(meta: &MajikContactMeta) -> Result<()> {
+    let mut budget = MetadataBudget::default();
+    add_node(&mut budget)?;
+
+    validate_optional_string(meta.label.as_deref(), &mut budget)?;
+    validate_optional_string(meta.notes.as_deref(), &mut budget)?;
+    if meta.blocked.is_some() {
+        add_properties(1, &mut budget)?;
+        add_node(&mut budget)?;
+    }
+    validate_optional_string(meta.created_at.as_deref(), &mut budget)?;
+    validate_optional_string(meta.updated_at.as_deref(), &mut budget)?;
+
+    add_properties(meta.extra.len(), &mut budget)?;
+    for (key, value) in &meta.extra {
+        if FORBIDDEN_METADATA_KEYS.contains(&key.as_str()) {
+            return Err(fail(
+                "Contact metadata contains a forbidden property name",
+            ));
+        }
+        if STANDARD_METADATA_KEYS.contains(&key.as_str()) {
+            return Err(fail(
+                "Contact metadata extension key collides with a standard metadata field",
+            ));
+        }
+        validate_value(value, 1, &mut budget)?;
+    }
+
+    Ok(())
+}
+
+/// Validates and returns a detached metadata copy.
+///
+/// Validation runs before cloning, and the clone is an ordinary owned Rust clone;
+/// it does not perform a serialize/deserialize round trip.
 pub fn clone_contact_metadata(meta: &MajikContactMeta) -> Result<MajikContactMeta> {
     validate_contact_metadata(meta)?;
-    let value = serde_json::to_value(meta).map_err(|error| {
-        MajikContactError::with_cause("Contact metadata is not serializable", error)
-    })?;
-    serde_json::from_value(value)
-        .map_err(|error| MajikContactError::with_cause("Contact metadata clone failed", error))
+    Ok(meta.clone())
 }

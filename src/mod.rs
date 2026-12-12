@@ -21,6 +21,7 @@
 //! - [`key_id`] — stable namespaced public-key identifiers.
 //! - [`serialization`] — V1/V2 parsing, normalization, and migration.
 //! - [`security`] and [`security_limits`] — bounded metadata validation.
+//! - `strict_json` — duplicate-key rejecting, byte-bounded JSON parsing.
 //! - [`types`] — public data types and wire schemas.
 
 pub mod constants;
@@ -28,7 +29,10 @@ pub mod contacts;
 pub mod errors;
 pub mod key_id;
 pub mod security;
+#![forbid(unsafe_code)]
+
 pub mod security_limits;
+mod strict_json;
 pub mod serialization;
 pub mod types;
 mod utils;

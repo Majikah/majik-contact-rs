@@ -7,6 +7,7 @@ use crate::key_id::{is_valid_contact_key_id, ContactKeyId};
 use crate::security::clone_contact_metadata;
 use crate::security_limits::SecurityLimits;
 use crate::serialization::normalize_serialized_majik_contact;
+use crate::strict_json;
 use crate::types::{
     ContactExpectedSignerV2, ContactPublicKeyEntry, MajikContactCardV2, MajikContactData,
     MajikContactDataV2, MajikContactMeta, MajikKeyAddress, MajikMessageIdentityJSON,
@@ -119,7 +120,7 @@ impl MajikContact {
         // The legacy fixed fields are serialized Base64 boundaries. Decode them strictly
         // before constructing the canonical raw-byte map; never silently drop malformed keys.
         let ml_key_bytes = Self::decode_legacy_public_key(ContactKeyId::ML_KEM_768, &data.ml_key)?
-            .expect("the required legacy ML-KEM key was validated above");
+            .ok_or_else(|| MajikContactError::new("Required legacy ML-KEM public key is missing"))?;
         let ed_key_bytes = data
             .ed_public_key_base64
             .as_deref()
@@ -662,6 +663,14 @@ impl MajikContact {
         }
     }
 
+    /// Returns the canonical Base64 representation of a key, or an empty compatibility alias.
+    fn public_key_base64_or_empty(&self, id: &str) -> String {
+        self.public_keys
+            .get(id)
+            .map(|bytes| array_to_base64(bytes))
+            .unwrap_or_default()
+    }
+
     /// Converts the contact into a shareable card (no notes/timestamps).
     pub fn to_contact_card(&self) -> Result<MajikContactCardV2> {
         let meta = clone_contact_metadata(&self.meta)?;
@@ -672,26 +681,10 @@ impl MajikContact {
             label: meta.label.clone().unwrap_or_default(),
             fingerprint: self.fingerprint.clone(),
             keys,
-            public_key: self
-                .get_public_key_base64(ContactKeyId::X25519)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            ml_key: self
-                .get_public_key_base64(ContactKeyId::ML_KEM_768)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            ed_public_key_base64: self
-                .get_public_key_base64(ContactKeyId::ED25519)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            ml_dsa_public_key_base64: self
-                .get_public_key_base64(ContactKeyId::ML_DSA_87)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
+            public_key: self.public_key_base64_or_empty(ContactKeyId::X25519),
+            ml_key: self.public_key_base64_or_empty(ContactKeyId::ML_KEM_768),
+            ed_public_key_base64: self.public_key_base64_or_empty(ContactKeyId::ED25519),
+            ml_dsa_public_key_base64: self.public_key_base64_or_empty(ContactKeyId::ML_DSA_87),
         })
     }
 
@@ -707,26 +700,10 @@ impl MajikContact {
             keys: self.get_public_keys_base64(),
             meta: Some(meta),
             majikah_registered: self.majikah_registered,
-            public_key_base64: self
-                .get_public_key_base64(ContactKeyId::X25519)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            ml_key: self
-                .get_public_key_base64(ContactKeyId::ML_KEM_768)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            ed_public_key_base64: self
-                .get_public_key_base64(ContactKeyId::ED25519)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            ml_dsa_public_key_base64: self
-                .get_public_key_base64(ContactKeyId::ML_DSA_87)
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
+            public_key_base64: self.public_key_base64_or_empty(ContactKeyId::X25519),
+            ml_key: self.public_key_base64_or_empty(ContactKeyId::ML_KEM_768),
+            ed_public_key_base64: self.public_key_base64_or_empty(ContactKeyId::ED25519),
+            ml_dsa_public_key_base64: self.public_key_base64_or_empty(ContactKeyId::ML_DSA_87),
         })
     }
 
@@ -773,6 +750,31 @@ impl MajikContact {
                 MajikContactError::with_cause(FAIL, e)
             }
         })
+    }
+
+    /// Parses a contact from a bounded JSON byte slice.
+    ///
+    /// This is the preferred entrypoint for untrusted bytes: it rejects documents
+    /// over 8 MiB and duplicate object keys at every depth before building a value.
+    pub fn from_json_slice(json: &[u8]) -> Result<Self> {
+        if json.len() > SecurityLimits::MAX_CONTACT_JSON_BYTES {
+            return Err(MajikContactError::new(format!(
+                "Contact JSON document exceeds the {}-byte limit",
+                SecurityLimits::MAX_CONTACT_JSON_BYTES
+            )));
+        }
+        let value = strict_json::from_slice(json).map_err(|error| {
+            MajikContactError::with_cause(
+                format!("Invalid serialized contact JSON: {error}"),
+                error,
+            )
+        })?;
+        Self::from_json(value)
+    }
+
+    /// Parses a contact from a bounded JSON string using the strict byte parser.
+    pub fn from_json_str(json: &str) -> Result<Self> {
+        Self::from_json_slice(json.as_bytes())
     }
 
     /// Reconstructs a contact directly from the legacy V1 struct.
